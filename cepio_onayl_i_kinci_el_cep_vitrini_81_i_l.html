@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CEPIO – Onaylı İkinci El Cep Vitrini</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .cepio-oval { border-radius: 9999px; }
+    .cepio-brand-bg { background: linear-gradient(135deg, #6366F1 0%, #7C3AED 100%); }
+    .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Üst Menü -->
+  <header class="bg-white border-b border-indigo-100 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Sol: CEPIO Oval + Alt Başlık -->
+      <div class="flex items-center gap-3">
+        <button onclick="setTab('telefon')" class="cepio-oval cepio-brand-bg hover:opacity-95 text-white font-extrabold px-5 py-1.5 text-lg tracking-wide shadow-sm">
+          CEPIO
+        </button>
+        <div class="leading-tight hidden sm:block">
+          <div class="text-xs font-bold text-slate-900">Onaylı İkinci El Cep Vitrini</div>
+          <div class="text-[11px] text-indigo-600 font-medium">cepio.net</div>
+        </div>
+      </div>
+
+      <!-- Orta: Ana Sekmeler -->
+      <nav class="flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold">
+        <button id="tab-telefon" onclick="setTab('telefon')" class="px-3 py-1.5 rounded-lg bg-[#6366F1] text-white">Telefonlar</button>
+        <button id="tab-aksesuar" onclick="setTab('aksesuar')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700">Aksesuarlar</button>
+        <button id="tab-tamir" onclick="setTab('tamir')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700">Tamir / Servis</button>
+      </nav>
+
+      <!-- Sağ: Giriş Yap | Hesap Aç | ÜCRETSİZ İLAN VER -->
+      <div class="flex items-center gap-2 text-xs font-semibold">
+        <button onclick="openModal('loginModal')" class="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Giriş Yap</button>
+        <span class="text-slate-300">|</span>
+        <button onclick="openModal('registerModal')" class="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Hesap Aç</button>
+        <button onclick="openModal('ilanModal')" class="px-3.5 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-extrabold tracking-wide shadow-sm">
+          ÜCRETSİZ İLAN VER
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Reklam Banner Alanı -->
+  <div id="topAdBanner" class="max-w-7xl w-full mx-auto px-4 pt-4">
+    <div class="relative rounded-xl border border-dashed border-indigo-300 bg-gradient-to-r from-[#312E81] via-[#4C1D95] to-[#312E81] text-white px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-indigo-200 font-bold mb-1">Sponsorlu Reklam Alanı (1200 × 120)</div>
+        <div class="text-base sm:text-lg font-extrabold">Markanız veya Mağazanız Burada Yer Alsın</div>
+        <div class="text-xs text-indigo-100/90">İkinci el telefon ve teknik servis kitlesine doğrudan ulaşın.</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openModal('vitrinPaketModal')" class="px-4 py-2 rounded-lg bg-white hover:bg-indigo-50 text-[#4C1D95] text-xs font-extrabold">Reklam Ver</button>
+        <button onclick="document.getElementById('topAdBanner').classList.add('hidden')" class="text-[11px] text-indigo-200 hover:text-white underline ml-2">Reklamı Kapat ▲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ana Alan: Sol Filtre Paneli | Düz Çizgi Ayıraç | Sağ Kompakt Vitrin -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 flex flex-col md:flex-row items-start">
+
+    <!-- Sol Filtre Paneli -->
+    <aside class="w-full md:w-64 shrink-0 bg-white border border-slate-200 md:border-y-0 md:border-l-0 md:border-r md:border-slate-300 md:rounded-none md:bg-transparent md:pr-5 md:mr-5 rounded-xl p-4 md:p-0 space-y-4 mb-5 md:mb-0">
+      <div>
+        <label for="searchInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Marka / Model Ara</label>
+        <input id="searchInput" oninput="render()" type="text" placeholder="Örn: iPhone 15, S24..."
+          class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+      </div>
+
+      <div>
+        <label for="sortSelect" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Sıralama</label>
+        <select id="sortSelect" onchange="render()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366F1]">
+          <option value="featured">Vitrin / Öne Çıkan</option>
+          <option value="priceAsc">Fiyat: Düşükten Yükseğe</option>
+          <option value="priceDesc">Fiyat: Yüksekten Düşüğe</option>
+        </select>
+      </div>
+
+      <div>
+        <div id="brandListTitle" class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Markalar</div>
+        <div id="brandList" class="bg-white border border-slate-200 rounded-xl p-2 space-y-1 max-h-64 overflow-y-auto"></div>
+      </div>
+
+      <div class="space-y-3 pt-1">
+        <div>
+          <label for="cityFilter" class="block text-sm font-extrabold text-slate-900 mb-1">İL</label>
+          <select id="cityFilter" onchange="onCityChange()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366F1]">
+            <option value="">Tüm Türkiye (81 İl)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="districtFilter" class="block text-sm font-extrabold text-slate-900 mb-1">İLÇE</label>
+          <select id="districtFilter" onchange="render()" disabled class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:bg-slate-200 disabled:text-slate-500">
+            <option value="">Tüm İlçeler</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Fiyat Aralığı (TL)</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="minPrice" oninput="render()" type="number" placeholder="Min TL" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+          <input id="maxPrice" oninput="render()" type="number" placeholder="Max TL" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        </div>
+      </div>
+
+      <button onclick="resetFilters()" class="w-full py-2 text-xs font-bold text-indigo-700 bg-white border border-indigo-200 hover:bg-indigo-50 rounded-lg">
+        Filtreleri Sıfırla
+      </button>
+    </aside>
+
+    <!-- Sağ Kompakt Vitrin Alanı -->
+    <section class="flex-1 w-full space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <h1 id="pageTitle" class="text-sm font-extrabold text-slate-900">Telefon Vitrini</h1>
+          <span id="countBadge" class="text-[11px] bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">0 ilan</span>
+        </div>
+        <button onclick="openModal('vitrinPaketModal')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-violet-100 text-violet-900 border border-violet-300 hover:bg-violet-200">
+          ★ Vitrine İlan Ver
+        </button>
+      </div>
+
+      <!-- Küçük Resimli & 2-3 Kelime Başlıklı Kompakt Grid -->
+      <div id="grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Admin Onay Paneli (Sadece ?admin=1 veya Yönetici Girişi ile görünür) -->
+  <section id="adminPanel" class="hidden max-w-7xl w-full mx-auto px-4 pb-8">
+    <div class="bg-[#1E1B4B] text-white rounded-xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold">CEPIO Yönetici Onay Paneli</h2>
+          <p class="text-xs text-indigo-200">Sadece yönetici ekranında görünür. Onaylanan ilan vitrine düşer.</p>
+        </div>
+        <button onclick="closeAdmin()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-800">Paneli Kapat</button>
+      </div>
+      <div id="pendingList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-indigo-100 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <div>Cepio, ilanları beyan ve görsel kontrolüyle yayına alır; fiziksel test ve teslim güvenliği alıcı-satıcı arasındadır.</div>
+      <button onclick="openAdminPrompt()" class="text-slate-400 hover:text-[#7C3AED] underline">Yönetici Girişi</button>
+    </div>
+  </footer>
+
+  <!-- İlan Detay Modalı (Fiyat ve tüm detaylar burada görünür) -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full overflow-hidden shadow-xl">
+      <div id="dBanner" class="h-36 flex items-center justify-center text-white font-extrabold text-xl relative">
+        <button onclick="closeModal('detailModal')" class="absolute top-3 right-3 bg-black/40 hover:bg-black/60 text-white w-7 h-7 rounded-full text-xs">✕</button>
+        <span id="dBrandLabel"></span>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <h3 id="dTitle" class="font-extrabold text-base text-slate-900"></h3>
+          <span id="dFeatured" class="hidden text-[10px] cepio-brand-bg text-white font-extrabold px-2 py-0.5 rounded shrink-0">VİTRİN</span>
+        </div>
+        <div id="dPrice" class="text-2xl font-extrabold text-[#7C3AED]"></div>
+        <div class="grid grid-cols-2 gap-2 text-xs bg-indigo-50/60 p-3 rounded-lg border border-indigo-100">
+          <div><span class="text-slate-500 block">Konum</span><strong id="dLocation"></strong></div>
+          <div><span class="text-slate-500 block">Satıcı Tipi</span><strong id="dSeller"></strong></div>
+          <div><span class="text-slate-500 block">Kategori</span><strong id="dCategory"></strong></div>
+          <div><span class="text-slate-500 block">İlan No</span><strong id="dId"></strong></div>
+        </div>
+        <p id="dDesc" class="text-xs text-slate-600 leading-relaxed"></p>
+        <div class="pt-2 border-t flex gap-2">
+          <input id="dMsg" type="text" placeholder="Satıcıya mesaj yazın..." class="flex-1 border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+          <button onclick="sendDemoMsg()" class="px-3.5 py-2 rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold">Gönder</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Giriş Yap Modal -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Giriş Yap</h3>
+        <button onclick="closeModal('loginModal')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <form onsubmit="event.preventDefault(); closeModal('loginModal'); alert('Demo giriş başarılı.');" class="space-y-3 text-sm">
+        <input type="text" required placeholder="E-posta veya Cep Telefonu" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        <input type="password" required placeholder="Şifre" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold">Giriş Yap</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hesap Aç Modal -->
+  <div id="registerModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Ücretsiz Hesap Aç</h3>
+        <button onclick="closeModal('registerModal')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <form onsubmit="event.preventDefault(); closeModal('registerModal'); alert('Hesap oluşturma talebiniz alındı (Demo).');" class="space-y-3 text-sm">
+        <select class="w-full border rounded-lg px-3 py-2">
+          <option>Bireysel Hesap</option>
+          <option>Mağaza / Teknik Servis Hesabı</option>
+        </select>
+        <input type="text" required placeholder="Ad Soyad / Mağaza Adı" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        <input type="tel" required placeholder="Cep Telefonu (05xx...)" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        <input type="password" required placeholder="Şifre Belirle" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#6366F1]" />
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold">Hesap Aç</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Ücretsiz İlan Ver Modal -->
+  <div id="ilanModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Ücretsiz İlan Ver</h3>
+        <button onclick="closeModal('ilanModal')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <form onsubmit="submitListing(event)" class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="fCategory" class="border rounded-lg px-3 py-2">
+            <option value="telefon">Telefon</option>
+            <option value="aksesuar">Aksesuar</option>
+            <option value="tamir">Tamir / Servis</option>
+          </select>
+          <input id="fBrand" required placeholder="Marka / Hizmet (örn. Apple)" class="border rounded-lg px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="fModel" required placeholder="Model / Kısa Başlık" class="border rounded-lg px-3 py-2" />
+          <input id="fPrice" type="number" required placeholder="Fiyat / Başlangıç (TL)" class="border rounded-lg px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="fCity" required onchange="syncFormDistricts()" class="border rounded-lg px-3 py-2"></select>
+          <select id="fDistrict" required class="border rounded-lg px-3 py-2"></select>
+        </div>
+        <textarea id="fDesc" rows="2" placeholder="Açıklama (pil sağlığı, kutu/fatura, değişen parça...)" class="w-full border rounded-lg px-3 py-2"></textarea>
+        <label class="flex items-center gap-2 text-xs text-slate-600">
+          <input id="fFeatured" type="checkbox" class="accent-[#7C3AED]" /> Vitrin / Öne Çıkan olarak işaretle (onay sonrası)
+        </label>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold">Onay Kuyruğuna Gönder</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Vitrin & Reklam Paket Modal -->
+  <div id="vitrinPaketModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Vitrin & Reklam Paketleri</h3>
+        <button onclick="closeModal('vitrinPaketModal')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <ul class="text-sm space-y-2 text-slate-700">
+        <li>• <strong>7 Günlük Vitrin:</strong> Kompakt gridde üst sıra + Vitrin rozeti</li>
+        <li>• <strong>30 Günlük Vitrin:</strong> Kategori başı sabit görünürlük</li>
+        <li>• <strong>Üst Banner Reklam:</strong> Tüm ziyaretçilere ilk ekranda görünür</li>
+      </ul>
+      <button onclick="closeModal('vitrinPaketModal')" class="w-full py-2 rounded-lg cepio-brand-bg text-white font-bold text-sm">Tamam</button>
+    </div>
+  </div>
+
+  <script>
+    const LOCATIONS = {
+      "İstanbul": ["Kadıköy", "Üsküdar", "Şişli", "Beşiktaş", "Kartal", "Maltepe", "Fatih", "Ataşehir"],
+      "Ankara": ["Çankaya", "Yenimahalle", "Keçiören", "Etimesgut"],
+      "İzmir": ["Konak", "Karşıyaka", "Bornova", "Buca"],
+      "Bursa": ["Nilüfer", "Osmangazi", "Yıldırım"],
+      "Antalya": ["Muratpaşa", "Kepez", "Konyaaltı"],
+      "Adana": ["Seyhan", "Çukurova"],
+      "Gaziantep": ["Şehitkamil", "Şahinbey"],
+      "Konya": ["Selçuklu", "Meram"],
+      "Eskişehir": ["Tepebaşı", "Odunpazarı"],
+      "Trabzon": ["Ortahisar"],
+      "Kocaeli": ["İzmit", "Gebze"],
+      "Mersin": ["Yenişehir", "Mezitli"]
+    };
+    const EXTRA_CITIES = ["Adıyaman","Afyonkarahisar","Ağrı","Aksaray","Amasya","Ardahan","Artvin","Aydın","Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Düzce","Edirne","Elazığ","Erzincan","Erzurum","Giresun","Gümüşhane","Hakkari","Hatay","Iğdır","Isparta","Kahramanmaraş","Karabük","Karaman","Kars","Kastamonu","Kayseri","Kırıkkale","Kırklareli","Kırşehir","Kilis","Kütahya","Malatya","Manisa","Mardin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye","Rize","Sakarya","Samsun","Şanlıurfa","Siirt","Sinop","Şırnak","Sivas","Tekirdağ","Tokat","Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak"];
+    EXTRA_CITIES.forEach(c => { if (!LOCATIONS[c]) LOCATIONS[c] = ["Merkez"]; });
+
+    const STORAGE_KEY = "cepio_state_v4";
+    const defaultState = {
+      activeTab: "telefon",
+      selectedBrand: "",
+      listings: [
+        { id: 1001, category: "telefon", brand: "Apple", model: "iPhone 15 Pro", price: 66500, city: "İstanbul", district: "Kadıköy", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#312e81", desc: "256 GB, pil %94, değişensiz, kutulu TR cihazı." },
+        { id: 1002, category: "telefon", brand: "Samsung", model: "Galaxy S24 Ultra", price: 54900, city: "Ankara", district: "Çankaya", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#4c1d95", desc: "512 GB, kozmetik A sınıfı, faturalı." },
+        { id: 1003, category: "telefon", brand: "Apple", model: "iPhone 14", price: 33200, city: "İzmir", district: "Karşıyaka", seller: "Bireysel", featured: true, status: "approved", color: "#4338ca", desc: "128 GB, pil %88, çiziksiz ekran." },
+        { id: 1004, category: "telefon", brand: "Xiaomi", model: "14 512GB", price: 35800, city: "Bursa", district: "Nilüfer", seller: "Bireysel", featured: false, status: "approved", color: "#6d28d9", desc: "TR kayıtlı, orijinal şarj aletiyle birlikte." },
+        { id: 1005, category: "telefon", brand: "Apple", model: "iPhone 13", price: 27400, city: "Antalya", district: "Muratpaşa", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#3730a3", desc: "128 GB, pil %86, mağaza kontrollü." },
+        { id: 1006, category: "telefon", brand: "Huawei", model: "P60 Pro", price: 29900, city: "Gaziantep", district: "Şehitkamil", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#5b21b6", desc: "Temiz kullanım, kamera sorunsuz." },
+        { id: 1007, category: "aksesuar", brand: "Apple", model: "MagSafe 20W", price: 1150, city: "İstanbul", district: "Şişli", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#4338ca", desc: "Orijinal kutulu hızlı şarj adaptörü." },
+        { id: 1008, category: "aksesuar", brand: "Spigen", model: "Liquid Kılıf", price: 850, city: "Bursa", district: "Nilüfer", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#334155", desc: "Sıfır ayarında darbe emici kılıf." },
+        { id: 1009, category: "tamir", brand: "Ekran Tamiri", model: "OLED Ekran", price: 4500, city: "İstanbul", district: "Kartal", seller: "Onaylı Servis", featured: true, status: "approved", color: "#6d28d9", desc: "Aynı gün True Tone aktarımlı ekran değişimi." },
+        { id: 1010, category: "tamir", brand: "Anakart", model: "Face ID", price: 2800, city: "Antalya", district: "Muratpaşa", seller: "Onaylı Servis", featured: false, status: "approved", color: "#312e81", desc: "Mikro lehimleme ve entegre onarımı." },
+        { id: 1011, category: "telefon", brand: "OnePlus", model: "12 256GB", price: 34500, city: "Kocaeli", district: "İzmit", seller: "Bireysel", featured: false, status: "pending", color: "#4c1d95", desc: "Az kullanılmış." },
+        { id: 1012, category: "tamir", brand: "Batarya", model: "Pil Değişimi", price: 1650, city: "Mersin", district: "Yenişehir", seller: "Onaylı Servis", featured: false, status: "pending", color: "#5b21b6", desc: "Yüksek kapasite pil yenileme." }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultState;
+    if (typeof state.selectedBrand === "undefined") state.selectedBrand = "";
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    function shortTitle(brand, model) {
+      return `${brand} ${model}`.trim().split(/\s+/).slice(0, 3).join(" ");
+    }
+
+    function initLocations() {
+      const cities = Object.keys(LOCATIONS);
+      const cityFilter = document.getElementById("cityFilter");
+      const fCity = document.getElementById("fCity");
+      cities.forEach(city => {
+        cityFilter.add(new Option(city, city));
+        fCity.add(new Option(city, city));
+      });
+      syncFormDistricts();
+    }
+
+    function onCityChange() {
+      const city = document.getElementById("cityFilter").value;
+      const dist = document.getElementById("districtFilter");
+      dist.innerHTML = '<option value="">Tüm İlçeler</option>';
+      if (!city) { dist.disabled = true; render(); return; }
+      dist.disabled = false;
+      (LOCATIONS[city] || []).forEach(d => dist.add(new Option(d, d)));
+      render();
+    }
+
+    function syncFormDistricts() {
+      const city = document.getElementById("fCity").value;
+      const fDist = document.getElementById("fDistrict");
+      fDist.innerHTML = "";
+      (LOCATIONS[city] || ["Merkez"]).forEach(d => fDist.add(new Option(d, d)));
+    }
+
+    function setTab(tab) {
+      state.activeTab = tab;
+      state.selectedBrand = "";
+      ["telefon", "aksesuar", "tamir"].forEach(t => {
+        const btn = document.getElementById("tab-" + t);
+        btn.className = t === tab
+          ? "px-3 py-1.5 rounded-lg bg-[#6366F1] text-white"
+          : "px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700";
+      });
+      const titles = { telefon: "Telefon Vitrini", aksesuar: "Aksesuar Vitrini", tamir: "Tamir & Teknik Servis Vitrini" };
+      const brandTitles = { telefon: "Markalar", aksesuar: "Aksesuar Markaları", tamir: "Hizmet Türleri" };
+      document.getElementById("pageTitle").textContent = titles[tab];
+      document.getElementById("brandListTitle").textContent = brandTitles[tab];
+      render();
+    }
+
+    function selectBrand(brand) {
+      state.selectedBrand = brand;
+      render();
+    }
+
+    function renderBrandList() {
+      const approved = state.listings.filter(l => l.category === state.activeTab && l.status === "approved");
+      const counts = {};
+      approved.forEach(l => { counts[l.brand] = (counts[l.brand] || 0) + 1; });
+      const brands = Object.keys(counts).sort();
+
+      const row = (label, val, count) => {
+        const active = state.selectedBrand === val;
+        return `
+          <button onclick="selectBrand('${val.replace(/'/g, "\\'")}')"
+            class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm transition ${active ? 'bg-indigo-100 text-[#4C1D95] font-bold' : 'text-slate-700 hover:bg-indigo-50/70'}">
+            <span class="truncate">${label}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full ${active ? 'bg-[#6366F1] text-white' : 'bg-slate-100 text-slate-500'}">${count}</span>
+          </button>
+        `;
+      };
+
+      document.getElementById("brandList").innerHTML =
+        row("Tümü", "", approved.length) +
+        brands.map(b => row(b, b, counts[b])).join("");
+    }
+
+    function resetFilters() {
+      state.selectedBrand = "";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("cityFilter").value = "";
+      onCityChange();
+      document.getElementById("minPrice").value = "";
+      document.getElementById("maxPrice").value = "";
+      document.getElementById("sortSelect").value = "featured";
+      render();
+    }
+
+    function openDetail(id) {
+      const item = state.listings.find(l => l.id === id);
+      if (!item) return;
+      document.getElementById("dBanner").style.background = item.color || "#312e81";
+      document.getElementById("dBrandLabel").textContent = item.brand;
+      document.getElementById("dTitle").textContent = `${item.brand} ${item.model}`;
+      document.getElementById("dFeatured").classList.toggle("hidden", !item.featured);
+      document.getElementById("dPrice").textContent = `${item.price.toLocaleString("tr-TR")} TL`;
+      document.getElementById("dLocation").textContent = `${item.city} / ${item.district}`;
+      document.getElementById("dSeller").textContent = item.seller;
+      document.getElementById("dCategory").textContent = item.category.toUpperCase();
+      document.getElementById("dId").textContent = `#${item.id}`;
+      document.getElementById("dDesc").textContent = item.desc || "Detaylı bilgi için satıcıya mesaj gönderebilirsiniz.";
+      openModal("detailModal");
+    }
+
+    function sendDemoMsg() {
+      const input = document.getElementById("dMsg");
+      if (!input.value.trim()) return;
+      input.value = "";
+      alert("Mesajınız satıcıya iletildi (Demo). Kapora/harici link göndermemeye dikkat edin.");
+    }
+
+    function render() {
+      renderBrandList();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const brand = state.selectedBrand;
+      const city = document.getElementById("cityFilter").value;
+      const dist = document.getElementById("districtFilter").value;
+      const minP = Number(document.getElementById("minPrice").value || 0);
+      const maxP = Number(document.getElementById("maxPrice").value || Infinity);
+      const sort = document.getElementById("sortSelect").value;
+
+      let items = state.listings.filter(l => {
+        if (l.status !== "approved" || l.category !== state.activeTab) return false;
+        if (brand && l.brand !== brand) return false;
+        if (city && l.city !== city) return false;
+        if (dist && l.district !== dist) return false;
+        if (l.price < minP || l.price > maxP) return false;
+        if (q && !`${l.brand} ${l.model} ${l.city} ${l.district}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (sort === "featured") items.sort((a, b) => Number(b.featured) - Number(a.featured) || b.id - a.id);
+      if (sort === "priceAsc") items.sort((a, b) => a.price - b.price);
+      if (sort === "priceDesc") items.sort((a, b) => b.price - a.price);
+
+      document.getElementById("countBadge").textContent = `${items.length} ilan`;
+      const grid = document.getElementById("grid");
+      grid.innerHTML = items.map(item => `
+        <button onclick="openDetail(${item.id})" class="group text-left bg-white border border-slate-200 hover:border-[#7C3AED] rounded-lg overflow-hidden transition shadow-sm">
+          <div class="h-20 flex items-center justify-center text-white font-bold text-[11px] px-2 text-center relative" style="background:${item.color}">
+            ${item.featured ? '<span class="absolute top-1 left-1 cepio-brand-bg text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">VİTRİN</span>' : ''}
+            <span>${item.brand}</span>
+          </div>
+          <div class="px-2 py-1.5">
+            <div class="text-[11px] font-semibold text-slate-800 group-hover:text-[#7C3AED] line-clamp-1">${shortTitle(item.brand, item.model)}</div>
+          </div>
+        </button>
+      `).join("") || '<div class="col-span-full bg-white border rounded-xl p-8 text-center text-sm text-slate-500">Filtreye uygun onaylı ilan bulunamadı.</div>';
+
+      renderAdmin();
+    }
+
+    function submitListing(e) {
+      e.preventDefault();
+      state.listings.unshift({
+        id: Date.now() % 100000,
+        category: document.getElementById("fCategory").value,
+        brand: document.getElementById("fBrand").value.trim(),
+        model: document.getElementById("fModel").value.trim(),
+        price: Number(document.getElementById("fPrice").value),
+        city: document.getElementById("fCity").value,
+        district: document.getElementById("fDistrict").value,
+        seller: document.getElementById("fFeatured").checked ? "Onaylı Mağaza" : "Bireysel",
+        featured: document.getElementById("fFeatured").checked,
+        status: "pending",
+        color: "#4c1d95",
+        desc: document.getElementById("fDesc").value.trim()
+      });
+      save();
+      e.target.reset();
+      syncFormDistricts();
+      closeModal("ilanModal");
+      render();
+      alert("İlanınız onay kuyruğuna alındı. Yönetici panelinden onaylayabilirsiniz.");
+    }
+
+    function renderAdmin() {
+      const pending = state.listings.filter(l => l.status === "pending");
+      const wrap = document.getElementById("pendingList");
+      wrap.innerHTML = pending.map(p => `
+        <div class="bg-indigo-950 rounded-lg p-3 flex items-center justify-between gap-3">
+          <div class="text-xs">
+            <div class="font-bold">${p.brand} ${p.model} (${p.category})</div>
+            <div class="text-indigo-200">${p.city} / ${p.district} • ${p.price.toLocaleString("tr-TR")} TL</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="review(${p.id}, 'approved')" class="px-2.5 py-1 rounded bg-emerald-400 text-slate-950 font-bold text-xs">Onayla</button>
+            <button onclick="review(${p.id}, 'rejected')" class="px-2.5 py-1 rounded bg-rose-500 text-white font-bold text-xs">Reddet</button>
+          </div>
+        </div>
+      `).join("") || '<div class="text-xs text-indigo-200">Bekleyen ilan yok.</div>';
+    }
+
+    function review(id, status) {
+      const item = state.listings.find(l => l.id === id);
+      if (!item) return;
+      item.status = status;
+      save();
+      render();
+    }
+
+    function openAdminPrompt() {
+      if (prompt("Yönetici kodu (demo: cepio):") === "cepio") {
+        document.getElementById("adminPanel").classList.remove("hidden");
+        document.getElementById("adminPanel").scrollIntoView({ behavior: "smooth" });
+      }
+    }
+    function closeAdmin() { document.getElementById("adminPanel").classList.add("hidden"); }
+    function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+    initLocations();
+    if (new URLSearchParams(location.search).get("admin") === "1") {
+      document.getElementById("adminPanel").classList.remove("hidden");
+    }
+    render();
+  </script>
+</body>
+</html>
