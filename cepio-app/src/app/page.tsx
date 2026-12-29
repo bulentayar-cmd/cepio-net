@@ -25,6 +25,8 @@ interface Listing {
   battery?: string;
   condition?: string;
   warranty?: string;
+  turnaround?: string;
+  partQuality?: string;
   swap?: boolean;
   phone?: string;
 }
@@ -46,9 +48,52 @@ const INITIAL_LISTINGS: Listing[] = [
 
 const STORAGE_KEY = "cepio_next_state_v2";
 const USER_KEY = "cepio_demo_user_v1";
+const DRAFT_KEY = "cepio_ilan_draft_v1";
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function shortTitle(brand: string, model: string) {
   return `${brand} ${model}`.trim().split(/\s+/).slice(0, 3).join(" ");
+}
+
+function normalizePhone(input: string) {
+  const digits = input.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("90") && digits.length === 12) return `0${digits.slice(2)}`;
+  return digits.slice(0, 11);
+}
+
+function formatPhone(digits: string) {
+  const d = digits.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 4) return d;
+  if (d.length <= 7) return `${d.slice(0, 4)} ${d.slice(4)}`;
+  if (d.length <= 9) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+  return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`;
+}
+
+async function compressImage(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject());
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = dataUrl;
+  });
+
+  const maxSide = 1200;
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
 export default function HomePage() {
@@ -80,11 +125,16 @@ export default function HomePage() {
   const [fBattery, setFBattery] = useState("");
   const [fCondition, setFCondition] = useState("Çok İyi");
   const [fWarranty, setFWarranty] = useState("Yok");
+  const [fTurnaround, setFTurnaround] = useState("Aynı gün");
+  const [fPartQuality, setFPartQuality] = useState("Orijinal / Onaylı");
   const [fSwap, setFSwap] = useState(false);
   const [fPhone, setFPhone] = useState("");
   const [fDesc, setFDesc] = useState("");
   const [fFeatured, setFFeatured] = useState(false);
   const [fImages, setFImages] = useState<string[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
 
   // Giriş / Kayıt formu
   const [authEmail, setAuthEmail] = useState("");
@@ -110,6 +160,26 @@ export default function HomePage() {
       if (saved) setListings(JSON.parse(saved));
       const savedUser = localStorage.getItem(USER_KEY);
       if (savedUser) setCurrentUser(JSON.parse(savedUser));
+      const draftRaw = localStorage.getItem(DRAFT_KEY);
+      if (draftRaw) {
+        const d = JSON.parse(draftRaw);
+        if (d.fCat) setFCat(d.fCat);
+        if (d.fBrand) setFBrand(d.fBrand);
+        if (d.fModel) setFModel(d.fModel);
+        if (d.fPrice) setFPrice(d.fPrice);
+        if (d.fCity) setFCity(d.fCity);
+        if (d.fDistrict) setFDistrict(d.fDistrict);
+        if (d.fStorage) setFStorage(d.fStorage);
+        if (d.fBattery) setFBattery(d.fBattery);
+        if (d.fCondition) setFCondition(d.fCondition);
+        if (d.fWarranty) setFWarranty(d.fWarranty);
+        if (d.fTurnaround) setFTurnaround(d.fTurnaround);
+        if (d.fPartQuality) setFPartQuality(d.fPartQuality);
+        if (typeof d.fSwap === "boolean") setFSwap(d.fSwap);
+        if (d.fPhone) setFPhone(d.fPhone);
+        if (d.fDesc) setFDesc(d.fDesc);
+        if (Array.isArray(d.fImages)) setFImages(d.fImages.slice(0, 4));
+      }
     } catch {}
     if (new URLSearchParams(window.location.search).get("admin") === "1") {
       setAdminOpen(true);
@@ -121,6 +191,55 @@ export default function HomePage() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
     } catch {}
   }, [listings]);
+
+  useEffect(() => {
+    if (modal !== "ilan") return;
+    const hasContent =
+      fBrand.trim() || fModel.trim() || fPrice.trim() || fDesc.trim() || fPhone.trim() || fImages.length > 0;
+    if (!hasContent) return;
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          fCat,
+          fBrand,
+          fModel,
+          fPrice,
+          fCity,
+          fDistrict,
+          fStorage,
+          fBattery,
+          fCondition,
+          fWarranty,
+          fTurnaround,
+          fPartQuality,
+          fSwap,
+          fPhone,
+          fDesc,
+          fImages,
+        })
+      );
+      setDraftSavedAt(new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }));
+    } catch {}
+  }, [
+    modal,
+    fCat,
+    fBrand,
+    fModel,
+    fPrice,
+    fCity,
+    fDistrict,
+    fStorage,
+    fBattery,
+    fCondition,
+    fWarranty,
+    fTurnaround,
+    fPartQuality,
+    fSwap,
+    fPhone,
+    fDesc,
+    fImages,
+  ]);
 
   const approvedInTab = useMemo(
     () => listings.filter((l) => l.status === "approved" && l.category === activeTab),
@@ -170,19 +289,79 @@ export default function HomePage() {
     setFDistrict((LOCATIONS[val] || ["Merkez"])[0]);
   }
 
-  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []).slice(0, 4 - fImages.length);
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setFImages((prev) => [...prev, reader.result as string].slice(0, 4));
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+  async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
+    if (files.length === 0) return;
+
+    const remaining = 4 - fImages.length;
+    if (remaining <= 0) {
+      setFormError("En fazla 4 fotoğraf ekleyebilirsiniz.");
+      return;
+    }
+
+    setFormError(null);
+    setPhotoBusy(true);
+    const added: string[] = [];
+
+    try {
+      for (const file of files.slice(0, remaining)) {
+        if (!file.type.startsWith("image/")) {
+          setFormError("Yalnızca görsel dosyaları (JPG, PNG, WEBP) yükleyebilirsiniz.");
+          continue;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          setFormError(`"${file.name}" 5 MB sınırını aşıyor.`);
+          continue;
+        }
+        const compressed = await compressImage(file);
+        added.push(compressed);
+      }
+      if (added.length > 0) {
+        setFImages((prev) => [...prev, ...added].slice(0, 4));
+      }
+    } catch {
+      setFormError("Fotoğraf işlenirken bir sorun oluştu. Farklı bir görsel deneyin.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function setCoverPhoto(index: number) {
+    if (index <= 0 || index >= fImages.length) return;
+    setFImages((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(index, 1);
+      next.unshift(picked);
+      return next;
+    });
+  }
+
+  function movePhoto(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= fImages.length) return;
+    setFImages((prev) => {
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function clearDraft() {
+    setFBrand("");
+    setFModel("");
+    setFPrice("");
+    setFBattery("");
+    setFPhone("");
+    setFDesc("");
+    setFImages([]);
+    setFSwap(false);
+    setFFeatured(false);
+    setFormError(null);
+    setDraftSavedAt(null);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
   }
 
   function resetFilters() {
@@ -197,39 +376,71 @@ export default function HomePage() {
 
   function handleCreateListing(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+
+    const brand = fBrand.trim();
+    const model = fModel.trim();
+    const price = Number(fPrice);
+    const phoneDigits = normalizePhone(fPhone);
+    const batteryNum = Number(fBattery.replace("%", "").trim());
+
+    if (brand.length < 2) {
+      setFormError("Marka veya hizmet adı en az 2 karakter olmalıdır.");
+      return;
+    }
+    if (model.length < 2) {
+      setFormError("Model veya kısa başlık en az 2 karakter olmalıdır.");
+      return;
+    }
+    if (!Number.isFinite(price) || price < 50) {
+      setFormError("Geçerli bir fiyat girin (en az 50 TL).");
+      return;
+    }
+    if (fCat === "telefon" && fBattery.trim() !== "" && (!Number.isFinite(batteryNum) || batteryNum < 1 || batteryNum > 100)) {
+      setFormError("Pil sağlığı 1 ile 100 arasında olmalıdır.");
+      return;
+    }
+    if (phoneDigits && !/^05\d{9}$/.test(phoneDigits)) {
+      setFormError("İletişim telefonu 05xx xxx xx xx formatında olmalıdır.");
+      return;
+    }
+    if (fDesc.trim().length > 0 && fDesc.trim().length < 10) {
+      setFormError("Açıklama yazacaksanız en az 10 karakter girin.");
+      return;
+    }
+
     const newItem: Listing = {
       id: Date.now() % 100000,
       category: fCat,
-      brand: fBrand.trim(),
-      model: fModel.trim(),
-      price: Number(fPrice),
+      brand,
+      model,
+      price: Math.round(price),
       city: fCity,
       district: fDistrict,
-      seller: fFeatured ? "Onaylı Mağaza" : currentUser?.type === "magaza" ? "Onaylı Mağaza" : currentUser?.type === "servis" ? "Onaylı Servis" : "Bireysel",
-      featured: fFeatured,
+      seller: currentUser?.type === "magaza" ? "Onaylı Mağaza" : currentUser?.type === "servis" ? "Onaylı Servis" : "Bireysel",
+      featured: false,
       status: "pending",
       color: "#4c1d95",
       desc: fDesc.trim() || "Detaylı bilgi için satıcıya mesaj gönderebilirsiniz.",
       images: fImages,
       storage: fCat === "telefon" ? fStorage : undefined,
-      battery: fCat === "telefon" && fBattery ? `%${fBattery.replace("%", "")}` : undefined,
-      condition: fCondition,
-      warranty: fWarranty,
-      swap: fSwap,
-      phone: fPhone.trim() || undefined,
+      battery: fCat === "telefon" && fBattery.trim() ? `%${batteryNum}` : undefined,
+      condition: fCat !== "tamir" ? fCondition : undefined,
+      warranty: fCat === "telefon" ? fWarranty : undefined,
+      turnaround: fCat === "tamir" ? fTurnaround : undefined,
+      partQuality: fCat === "tamir" ? fPartQuality : undefined,
+      swap: fCat !== "tamir" ? fSwap : false,
+      phone: phoneDigits ? formatPhone(phoneDigits) : undefined,
     };
+
     setListings((prev) => [newItem, ...prev]);
-    setFBrand("");
-    setFModel("");
-    setFPrice("");
-    setFBattery("");
-    setFPhone("");
-    setFDesc("");
-    setFImages([]);
-    setFSwap(false);
-    setFFeatured(false);
+    clearDraft();
     setModal(null);
-    alert("İlanınız onay kuyruğuna alındı. Alt kısımdaki Yönetici Girişi'nden (şifre: cepio) onaylayıp vitrine çıkarabilirsiniz.");
+    alert(
+      fFeatured
+        ? "İlanınız onay kuyruğuna alındı. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
+        : "İlanınız onay kuyruğuna alındı. Alt kısımdaki Yönetici Girişi'nden (şifre: cepio) onaylayıp vitrine çıkarabilirsiniz."
+    );
   }
 
   function handleLogin(e: React.FormEvent) {
@@ -354,7 +565,10 @@ export default function HomePage() {
               </>
             )}
             <button
-              onClick={() => setModal("ilan")}
+              onClick={() => {
+                setFormError(null);
+                setModal("ilan");
+              }}
               className="px-3.5 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-extrabold tracking-wide shadow-sm"
             >
               ÜCRETSİZ İLAN VER
@@ -576,6 +790,8 @@ export default function HomePage() {
                 {selectedListing.battery && <div><span className="text-slate-500 block">Pil Sağlığı</span><strong>{selectedListing.battery}</strong></div>}
                 {selectedListing.condition && <div><span className="text-slate-500 block">Kozmetik</span><strong>{selectedListing.condition}</strong></div>}
                 {selectedListing.warranty && <div><span className="text-slate-500 block">Garanti / Fatura</span><strong>{selectedListing.warranty}</strong></div>}
+                {selectedListing.turnaround && <div><span className="text-slate-500 block">İşlem Süresi</span><strong>{selectedListing.turnaround}</strong></div>}
+                {selectedListing.partQuality && <div><span className="text-slate-500 block">Parça Kalitesi</span><strong>{selectedListing.partQuality}</strong></div>}
                 {selectedListing.phone && <div className="col-span-2"><span className="text-slate-500 block">Telefon</span><strong>{selectedListing.phone}</strong></div>}
               </div>
               <p className="text-xs text-slate-600">{selectedListing.desc}</p>
@@ -601,39 +817,110 @@ export default function HomePage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-xl w-full p-5 space-y-3 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-base">Ücretsiz İlan Ver</h3>
-              <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
+              <div>
+                <h3 className="font-extrabold text-base">Ücretsiz İlan Ver</h3>
+                <p className="text-[11px] text-slate-500">
+                  {draftSavedAt ? `Taslak otomatik kaydedildi (${draftSavedAt})` : "Görseller otomatik sıkıştırılır; ilk kare kapak olur."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {(fBrand || fModel || fImages.length > 0) && (
+                  <button type="button" onClick={clearDraft} className="text-[11px] text-rose-600 hover:underline font-semibold">
+                    Temizle
+                  </button>
+                )}
+                <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
+              </div>
             </div>
+
+            {formError && (
+              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+                {formError}
+              </div>
+            )}
+
             <form onSubmit={handleCreateListing} className="space-y-3 text-sm">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Fotoğraflar (En fazla 4 adet)</label>
-                <div className="flex flex-wrap gap-2 items-center">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Fotoğraflar (En fazla 4 adet, maks. 5 MB)
+                </label>
+                <div className="flex flex-wrap gap-2 items-start">
                   {fImages.map((img, i) => (
-                    <div key={i} className="relative w-16 h-16 rounded-lg overflow-hidden border border-slate-200">
-                      <img src={img} alt="" className="w-full h-full object-cover" />
-                      <button type="button" onClick={() => setFImages((prev) => prev.filter((_, idx) => idx !== i))} className="absolute top-0.5 right-0.5 bg-black/70 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">✕</button>
+                    <div key={i} className="w-20 space-y-1">
+                      <div className="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-200">
+                        <img src={img} alt="" className="w-full h-full object-cover" />
+                        {i === 0 && (
+                          <span className="absolute bottom-0.5 left-0.5 bg-[#7C3AED] text-white text-[9px] font-extrabold px-1 rounded">
+                            KAPAK
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setFImages((prev) => prev.filter((_, idx) => idx !== i))}
+                          className="absolute top-0.5 right-0.5 bg-black/70 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px]">
+                        {i > 0 ? (
+                          <button type="button" onClick={() => setCoverPhoto(i)} className="text-indigo-700 font-semibold hover:underline">
+                            Kapak Yap
+                          </button>
+                        ) : (
+                          <span className="text-slate-400">1. Sıra</span>
+                        )}
+                        <span className="flex gap-1">
+                          <button type="button" disabled={i === 0} onClick={() => movePhoto(i, -1)} className="disabled:opacity-30">◀</button>
+                          <button type="button" disabled={i === fImages.length - 1} onClick={() => movePhoto(i, 1)} className="disabled:opacity-30">▶</button>
+                        </span>
+                      </div>
                     </div>
                   ))}
                   {fImages.length < 4 && (
-                    <label className="w-16 h-16 rounded-lg border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 flex flex-col items-center justify-center cursor-pointer text-[10px] font-bold text-indigo-700 text-center">
-                      <span>+ Foto</span>
-                      <input type="file" accept="image/*" multiple onChange={handlePhotoSelect} className="hidden" />
+                    <label className="w-20 h-16 rounded-lg border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 flex flex-col items-center justify-center cursor-pointer text-[10px] font-bold text-indigo-700 text-center">
+                      <span>{photoBusy ? "İşleniyor..." : "+ Foto"}</span>
+                      <input type="file" accept="image/*" multiple disabled={photoBusy} onChange={handlePhotoSelect} className="hidden" />
                     </label>
                   )}
                 </div>
               </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className="border rounded-lg px-3 py-2">
                   <option value="telefon">Telefon</option>
                   <option value="aksesuar">Aksesuar</option>
                   <option value="tamir">Tamir / Servis</option>
                 </select>
-                <input required value={fBrand} onChange={(e) => setFBrand(e.target.value)} placeholder="Marka / Hizmet" className="border rounded-lg px-3 py-2" />
+                <input
+                  required
+                  value={fBrand}
+                  onChange={(e) => setFBrand(e.target.value)}
+                  placeholder={fCat === "tamir" ? "Hizmet Türü (ör: Ekran Tamiri)" : "Marka (ör: Apple, Samsung)"}
+                  className="border rounded-lg px-3 py-2"
+                />
               </div>
+
               <div className="grid grid-cols-2 gap-2">
-                <input required value={fModel} onChange={(e) => setFModel(e.target.value)} placeholder="Model / Kısa Başlık" className="border rounded-lg px-3 py-2" />
-                <input required type="number" value={fPrice} onChange={(e) => setFPrice(e.target.value)} placeholder="Fiyat (TL)" className="border rounded-lg px-3 py-2" />
+                <input
+                  required
+                  value={fModel}
+                  onChange={(e) => setFModel(e.target.value)}
+                  placeholder={fCat === "tamir" ? "Cihaz / Kısa Başlık" : "Model / Kısa Başlık"}
+                  className="border rounded-lg px-3 py-2"
+                />
+                <input
+                  required
+                  type="number"
+                  min={50}
+                  step={1}
+                  value={fPrice}
+                  onChange={(e) => setFPrice(e.target.value)}
+                  placeholder="Fiyat (TL)"
+                  className="border rounded-lg px-3 py-2"
+                />
               </div>
+
               {fCat === "telefon" && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <select value={fStorage} onChange={(e) => setFStorage(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
@@ -656,6 +943,36 @@ export default function HomePage() {
                   </select>
                 </div>
               )}
+
+              {fCat === "aksesuar" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={fCondition} onChange={(e) => setFCondition(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
+                    <option value="Sıfır / Kutulu">Sıfır / Kutulu</option>
+                    <option value="Çok İyi">Çok İyi</option>
+                    <option value="İyi">İyi</option>
+                  </select>
+                  <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
+                    <option value="Var">Faturalı / Garantili</option>
+                    <option value="Yok">Garanti Beyanı Yok</option>
+                  </select>
+                </div>
+              )}
+
+              {fCat === "tamir" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={fTurnaround} onChange={(e) => setFTurnaround(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
+                    <option value="Aynı gün">İşlem Süresi: Aynı gün</option>
+                    <option value="1-2 iş günü">İşlem Süresi: 1-2 iş günü</option>
+                    <option value="3-5 iş günü">İşlem Süresi: 3-5 iş günü</option>
+                  </select>
+                  <select value={fPartQuality} onChange={(e) => setFPartQuality(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
+                    <option value="Orijinal / Onaylı">Parça: Orijinal / Onaylı</option>
+                    <option value="Revize / OLED">Parça: Revize / OLED</option>
+                    <option value="Muadil">Parça: Muadil</option>
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 <select value={fCity} onChange={(e) => onFormCityChange(e.target.value)} className="border rounded-lg px-3 py-2">
                   {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -664,13 +981,51 @@ export default function HomePage() {
                   {(LOCATIONS[fCity] || ["Merkez"]).map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
-              <input value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="İletişim Telefonu (isteğe bağlı, ör: 05xx xxx xx xx)" className="w-full border rounded-lg px-3 py-2" />
-              <textarea value={fDesc} onChange={(e) => setFDesc(e.target.value)} rows={3} placeholder="Detaylı açıklama (kutu/fatura, değişen parça, çizik durumu...)" className="w-full border rounded-lg px-3 py-2" />
-              <div className="flex flex-wrap gap-4 text-xs text-slate-600">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} className="accent-[#7C3AED]" /> Takas olur</label>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={fFeatured} onChange={(e) => setFFeatured(e.target.checked)} className="accent-[#7C3AED]" /> Vitrin / Öne Çıkan olarak işaretle (onay sonrası)</label>
+
+              <div className="space-y-1">
+                <input
+                  value={fPhone}
+                  onChange={(e) => setFPhone(formatPhone(e.target.value))}
+                  placeholder="İletişim Telefonu (isteğe bağlı, ör: 05xx xxx xx xx)"
+                  className="w-full border rounded-lg px-3 py-2"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Telefon eklerseniz ilan detayında görünür;{" "}
+                  <a href="/kvkk" target="_blank" rel="noopener noreferrer" className="underline text-indigo-600">
+                    KVKK Aydınlatma Metni
+                  </a>{" "}
+                  kapsamında paylaşılır.
+                </p>
               </div>
-              <button type="submit" className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold">Onay Kuyruğuna Gönder</button>
+
+              <textarea
+                value={fDesc}
+                onChange={(e) => setFDesc(e.target.value)}
+                rows={3}
+                placeholder="Detaylı açıklama (kutu/fatura, değişen parça, çizik durumu...)"
+                className="w-full border rounded-lg px-3 py-2"
+              />
+
+              <div className="flex flex-col gap-1.5 text-xs text-slate-600">
+                {fCat !== "tamir" && (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} className="accent-[#7C3AED]" />
+                    Takas olur
+                  </label>
+                )}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={fFeatured} onChange={(e) => setFFeatured(e.target.checked)} className="accent-[#7C3AED]" />
+                  Vitrin / Öne Çıkan paket bilgisi istiyorum (onay sonrası ayrı tanımlanır)
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={photoBusy}
+                className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white font-bold"
+              >
+                {photoBusy ? "Görseller Hazırlanıyor..." : "Onay Kuyruğuna Gönder"}
+              </button>
             </form>
           </div>
         </div>
