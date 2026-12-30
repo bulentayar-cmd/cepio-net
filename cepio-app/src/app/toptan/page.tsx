@@ -100,7 +100,6 @@ export default function ToptanPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Toptancı ilan açma formu
   const [wCat, setWCat] = useState<WholesaleCategory>("telefon");
   const [wBrand, setWBrand] = useState(defaultBrand);
   const [wModel, setWModel] = useState(defaultModel);
@@ -113,7 +112,6 @@ export default function ToptanPage() {
   const [wDesc, setWDesc] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Bayi talep modalı
   const [inquiryTarget, setInquiryTarget] = useState<WholesaleListing | null>(null);
   const [inquiryQty, setInquiryQty] = useState("5");
   const [inquiryNote, setInquiryNote] = useState("");
@@ -346,6 +344,9 @@ export default function ToptanPage() {
     }
   }
 
+  const profileLabel = String(profile?.companyTitle || profile?.fullName || "").split("@")[0];
+  const profileRole = String(profile?.accountType || "bireysel").toUpperCase();
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
       <header className="border-b border-indigo-900/70 bg-slate-900/90 sticky top-0 z-30">
@@ -476,12 +477,11 @@ export default function ToptanPage() {
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              {/* Toptancı Ürün Sergileme Formu */}
               <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-white">Toptan Lot / Koli Ekle</h2>
                   <p className="text-xs text-slate-400">
-                    {(profile?.companyTitle || profile?.fullName || "").split("@")[0]} • {(profile?.accountType ?? "bireysel").toUpperCase()}
+                    {profileLabel} • {profileRole}
                   </p>
                 </div>
 
@@ -631,7 +631,6 @@ export default function ToptanPage() {
                 </form>
               </section>
 
-              {/* Bayi / Dükkan Toptan Kataloğu */}
               <section className="lg:col-span-2 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
