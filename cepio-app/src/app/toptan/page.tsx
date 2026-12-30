@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import AuthScreen from "@/components/AuthModalOrPage";
+import { PHONE_BRANDS, PHONE_BRAND_MODELS } from "@/data/phoneCatalog";
 import { supabase } from "@/lib/supabase";
 import { CITIES, LOCATIONS } from "@/lib/locations";
 
@@ -81,11 +82,17 @@ const DEMO_WHOLESALE_LISTINGS: WholesaleListing[] = [
 ];
 
 export default function ToptanPage() {
+  const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
+  const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
+
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>("");
   const [profile, setProfile] = useState<ProfileGate | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [showAd, setShowAd] = useState(true);
+  const [adModalOpen, setAdModalOpen] = useState(false);
 
   const [listings, setListings] = useState<WholesaleListing[]>(DEMO_WHOLESALE_LISTINGS);
   const [categoryFilter, setCategoryFilter] = useState<"all" | WholesaleCategory>("all");
@@ -93,9 +100,10 @@ export default function ToptanPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Toptancı ilan açma formu
   const [wCat, setWCat] = useState<WholesaleCategory>("telefon");
-  const [wBrand, setWBrand] = useState("Apple");
-  const [wModel, setWModel] = useState("");
+  const [wBrand, setWBrand] = useState(defaultBrand);
+  const [wModel, setWModel] = useState(defaultModel);
   const [wPrice, setWPrice] = useState("");
   const [wMinQty, setWMinQty] = useState("5");
   const [wStockQty, setWStockQty] = useState("20");
@@ -105,10 +113,35 @@ export default function ToptanPage() {
   const [wDesc, setWDesc] = useState("");
   const [creating, setCreating] = useState(false);
 
+  // Bayi talep modalı
   const [inquiryTarget, setInquiryTarget] = useState<WholesaleListing | null>(null);
   const [inquiryQty, setInquiryQty] = useState("5");
   const [inquiryNote, setInquiryNote] = useState("");
   const [sendingInquiry, setSendingInquiry] = useState(false);
+
+  const availablePhoneModels = useMemo(
+    () => PHONE_BRAND_MODELS[wBrand] ?? ["Diğer"],
+    [wBrand]
+  );
+
+  function handleCategoryChange(nextCat: WholesaleCategory) {
+    setWCat(nextCat);
+    if (nextCat === "telefon") {
+      const b = PHONE_BRANDS[0] ?? "Apple";
+      const models = PHONE_BRAND_MODELS[b] ?? ["Diğer"];
+      setWBrand(b);
+      setWModel(models[0] ?? "");
+    } else {
+      setWBrand("");
+      setWModel("");
+    }
+  }
+
+  function handleBrandChange(nextBrand: string) {
+    setWBrand(nextBrand);
+    const models = PHONE_BRAND_MODELS[nextBrand] ?? ["Diğer"];
+    setWModel(models[0] ?? "");
+  }
 
   const isAuthorized = Boolean(
     userId &&
@@ -274,7 +307,7 @@ export default function ToptanPage() {
       if (data) {
         setListings((prev) => [data as WholesaleListing, ...prev]);
       }
-      setWModel("");
+      setWModel(wCat === "telefon" ? availablePhoneModels[0] ?? "" : "");
       setWPrice("");
       setWDesc("");
       setBanner("Toptan ürününüz B2B vitrininde yayına alındı.");
@@ -320,7 +353,7 @@ export default function ToptanPage() {
           <div className="flex items-center gap-3">
             <a
               href="/"
-              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-4 py-1 text-sm tracking-wide"
+              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-4 py-1 text-sm tracking-wide whitespace-nowrap"
             >
               CEPIO B2B
             </a>
@@ -330,7 +363,7 @@ export default function ToptanPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs whitespace-nowrap">
             <a href="/" className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-semibold">
               Perakende Vitrin
             </a>
@@ -358,6 +391,40 @@ export default function ToptanPage() {
           </div>
         </div>
       </header>
+
+      {showAd && (
+        <div className="max-w-7xl w-full mx-auto px-4 pt-4">
+          <div className="rounded-xl border border-dashed border-amber-400/50 bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#1E1B4B] text-white px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold mb-0.5">
+                B2B Sponsorlu Reklam Alanı
+              </div>
+              <div className="text-base font-extrabold">
+                Toptancınız, Distribütörünüz veya Kargo Çözümünüz Burada Yer Alsın
+              </div>
+              <div className="text-xs text-indigo-100/90">
+                Doğrudan aktif bayi, mağaza ve teknik servis karar vericilerine ulaşın.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAdModalOpen(true)}
+                className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold"
+              >
+                B2B Reklam Ver
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAd(false)}
+                className="text-[11px] text-indigo-200 hover:text-white underline ml-1"
+              >
+                Kapat ▲
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
         {loading ? (
@@ -409,11 +476,12 @@ export default function ToptanPage() {
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              {/* Toptancı Ürün Sergileme Formu */}
               <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-white">Toptan Lot / Koli Ekle</h2>
                   <p className="text-xs text-slate-400">
-                    {profile?.companyTitle || profile?.fullName} • {profile?.accountType.toUpperCase()}
+                    {(profile?.companyTitle || profile?.fullName).split("@")[0]} • {profile?.accountType.toUpperCase()}
                   </p>
                 </div>
 
@@ -421,7 +489,7 @@ export default function ToptanPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={wCat}
-                      onChange={(e) => setWCat(e.target.value as WholesaleCategory)}
+                      onChange={(e) => handleCategoryChange(e.target.value as WholesaleCategory)}
                       className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                     >
                       <option value="telefon">Telefon Lot</option>
@@ -429,22 +497,53 @@ export default function ToptanPage() {
                       <option value="giyilebilir">Giyilebilir Lot</option>
                       <option value="tamir">Servis Parça</option>
                     </select>
-                    <input
-                      required
-                      value={wBrand}
-                      onChange={(e) => setWBrand(e.target.value)}
-                      placeholder="Marka (ör: Apple)"
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+
+                    {wCat === "telefon" ? (
+                      <select
+                        required
+                        value={wBrand || PHONE_BRANDS[0]}
+                        onChange={(e) => handleBrandChange(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      >
+                        {PHONE_BRANDS.map((brandName) => (
+                          <option key={brandName} value={brandName}>
+                            {brandName}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        required
+                        value={wBrand}
+                        onChange={(e) => setWBrand(e.target.value)}
+                        placeholder="Marka (ör: Spigen)"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    )}
                   </div>
 
-                  <input
-                    required
-                    value={wModel}
-                    onChange={(e) => setWModel(e.target.value)}
-                    placeholder="Model / Koli İçeriği"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                  />
+                  {wCat === "telefon" ? (
+                    <select
+                      required
+                      value={wModel || availablePhoneModels[0]}
+                      onChange={(e) => setWModel(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    >
+                      {availablePhoneModels.map((modelName) => (
+                        <option key={modelName} value={modelName}>
+                          {modelName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      required
+                      value={wModel}
+                      onChange={(e) => setWModel(e.target.value)}
+                      placeholder="Model / Koli İçeriği"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    />
+                  )}
 
                   <div className="grid grid-cols-3 gap-2">
                     <input
@@ -532,6 +631,7 @@ export default function ToptanPage() {
                 </form>
               </section>
 
+              {/* Bayi / Dükkan Toptan Kataloğu */}
               <section className="lg:col-span-2 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
@@ -624,6 +724,31 @@ export default function ToptanPage() {
               ✕
             </button>
             <AuthScreen />
+          </div>
+        </div>
+      )}
+
+      {adModalOpen && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-amber-400/40 text-slate-100 rounded-2xl max-w-sm w-full p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h3 className="font-extrabold text-base text-amber-300">B2B Reklam & Sponsorluk</h3>
+              <button
+                type="button"
+                onClick={() => setAdModalOpen(false)}
+                className="text-slate-400 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="text-sm space-y-2 text-slate-200">
+              <li>• <strong>Üst Banner (30 Gün):</strong> Tüm bayi/toptancılara ilk ekranda görünürlük</li>
+              <li>• <strong>Öne Çıkan Lot:</strong> Katalog başında sabitlenir + rozet</li>
+              <li>• <strong>Distribütör Özel:</strong> Kategori içi sponsorlu kart alanı</li>
+            </ul>
+            <div className="text-xs text-slate-400 pt-1">
+              İletişim ve fiyat teklifi için yönetici onayından sonra paket tanımlanır.
+            </div>
           </div>
         </div>
       )}
