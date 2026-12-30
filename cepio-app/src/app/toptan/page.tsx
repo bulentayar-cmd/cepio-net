@@ -149,6 +149,7 @@ export default function ToptanPage() {
           district: String(row.district ?? "Merkez"),
           description: String(row.description ?? ""),
           status: (row.status as "pending" | "approved" | "rejected") || "approved",
+        image_urls: parseImageUrls(row.image_urls),
         }));
         setListings(mapped);
       }
