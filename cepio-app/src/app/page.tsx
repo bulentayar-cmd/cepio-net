@@ -655,26 +655,26 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="bg-white border-b border-indigo-100 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               onClick={() => switchTab("telefon")}
-              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-5 py-1.5 text-lg tracking-wide shadow-sm"
+              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-4 py-1.5 text-base tracking-wide shadow-sm whitespace-nowrap"
             >
               CEPIO
             </button>
-            <div className="leading-tight hidden sm:block">
+            <div className="leading-tight hidden xl:block whitespace-nowrap">
               <div className="text-xs font-bold text-slate-900">Onaylı İkinci El Cep Vitrini</div>
               <div className="text-[11px] text-indigo-600 font-medium">cepio.net</div>
             </div>
           </div>
 
-          <nav className="flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold">
+          <nav className="flex flex-wrap lg:flex-nowrap items-center justify-center gap-1 text-xs font-semibold">
             {(["telefon", "aksesuar", "giyilebilir", "tamir"] as Category[]).map((tab) => (
               <button
                 key={tab}
                 onClick={() => switchTab(tab)}
-                className={`px-3 py-1.5 rounded-lg transition ${
+                className={`px-2.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                   activeTab === tab ? "bg-[#6366F1] text-white" : "bg-slate-100 hover:bg-indigo-50 text-slate-700"
                 }`}
               >
@@ -691,24 +691,35 @@ export default function HomePage() {
             {canAccessWholesale && (
               <a
                 href="/toptan"
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold transition"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold transition whitespace-nowrap"
               >
                 Toptan B2B
               </a>
             )}
           </nav>
 
-          <div className="flex items-center gap-2 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 text-xs font-semibold shrink-0 whitespace-nowrap">
             {currentUser ? (
               <>
-                <span className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 font-bold">{currentUser.name}</span>
-                <button onClick={handleLogout} className="px-2 py-1.5 text-slate-500 hover:text-rose-600">Çıkış</button>
+                <span
+                  title={currentUser.name}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 font-bold max-w-[120px] truncate"
+                >
+                  {currentUser.name.split("@")[0]}
+                </span>
+                <button onClick={handleLogout} className="px-1.5 py-1.5 text-slate-500 hover:text-rose-600">
+                  Çıkış
+                </button>
               </>
             ) : (
               <>
-                <button onClick={() => setModal("auth")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Giriş Yap</button>
+                <button onClick={() => setModal("auth")} className="px-2 py-1.5 text-slate-700 hover:text-[#7C3AED]">
+                  Giriş Yap
+                </button>
                 <span className="text-slate-300">|</span>
-                <button onClick={() => setModal("auth")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Hesap Aç</button>
+                <button onClick={() => setModal("auth")} className="px-2 py-1.5 text-slate-700 hover:text-[#7C3AED]">
+                  Hesap Aç
+                </button>
               </>
             )}
             <button
@@ -716,7 +727,7 @@ export default function HomePage() {
                 setFormError(null);
                 setModal("ilan");
               }}
-              className="px-3.5 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-extrabold tracking-wide shadow-sm"
+              className="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-extrabold tracking-wide shadow-sm whitespace-nowrap"
             >
               ÜCRETSİZ İLAN VER
             </button>
