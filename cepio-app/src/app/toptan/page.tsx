@@ -29,6 +29,7 @@ interface WholesaleListing {
   district: string;
   description: string;
   status: "pending" | "approved" | "rejected";
+  image_urls?: string[];
 }
 
 const DEMO_WHOLESALE_LISTINGS: WholesaleListing[] = [
