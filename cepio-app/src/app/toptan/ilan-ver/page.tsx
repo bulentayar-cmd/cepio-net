@@ -37,6 +37,10 @@ export default function ToptanIlanVerPage() {
   const [wCity, setWCity] = useState("İstanbul");
   const [wDistrict, setWDistrict] = useState("Kadıköy");
   const [wDesc, setWDesc] = useState("");
+  const [wGrade, setWGrade] = useState("A Kalite");
+  const [wBattery, setWBattery] = useState("%88+");
+  const [wPartStatus, setWPartStatus] = useState("Değişensiz / Orijinal");
+  const [wBoxStatus, setWBoxStatus] = useState("Kutulu");
   const [creating, setCreating] = useState(false);
 
   const [banner, setBanner] = useState<string | null>(null);
@@ -161,6 +165,12 @@ export default function ToptanIlanVerPage() {
         city: wCity,
         district: wDistrict,
         description: wDesc.trim() || "Kurumsal bayi/dükkan çıkışı.",
+        specs: {
+          grade: wGrade,
+          battery: wCat === "telefon" ? wBattery : undefined,
+          parts: wPartStatus,
+          box: wBoxStatus,
+        },
         status: "pending",
       });
 
@@ -440,6 +450,65 @@ export default function ToptanIlanVerPage() {
                   placeholder="Kondisyon, vade/teslim notu, garanti detayı..."
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                 />
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+                <div className="text-xs font-bold text-indigo-300">Cihaz / Lot Özellik Detayları</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Kondisyon Sınıfı</label>
+                    <select
+                      value={wGrade}
+                      onChange={(e) => setWGrade(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                    >
+                      <option value="A+ Sıfır Ayarı">A+ Sıfır Ayarı</option>
+                      <option value="A Kalite">A Kalite</option>
+                      <option value="B Kalite">B Kalite</option>
+                      <option value="Outlet / Kozmetik Kusurlu">Outlet / Kozmetik Kusurlu</option>
+                    </select>
+                  </div>
+                  {wCat === "telefon" && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Pil Sağlığı</label>
+                      <select
+                        value={wBattery}
+                        onChange={(e) => setWBattery(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                      >
+                        <option value="%95-100">%95-100</option>
+                        <option value="%88+">%88+</option>
+                        <option value="%80-87">%80-87</option>
+                        <option value="Karışık Lot">Karışık Lot</option>
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Parça / Değişen Durumu</label>
+                    <select
+                      value={wPartStatus}
+                      onChange={(e) => setWPartStatus(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                    >
+                      <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
+                      <option value="Pil Değişmiş">Pil Değişmiş</option>
+                      <option value="Ekran Değişmiş">Ekran Değişmiş</option>
+                      <option value="Servis Raporlu">Servis Raporlu</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Kutu / Paket</label>
+                    <select
+                      value={wBoxStatus}
+                      onChange={(e) => setWBoxStatus(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                    >
+                      <option value="Kutulu">Kutulu</option>
+                      <option value="Kutusuz / Koli">Kutusuz / Koli</option>
+                      <option value="Karışık">Karışık</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               <button
