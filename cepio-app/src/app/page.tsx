@@ -1,5 +1,7 @@
 "use client";
 import { PHONE_BRANDS, PHONE_BRAND_MODELS } from "@/data/phoneCatalog";
+import AuthScreen from "@/components/AuthModalOrPage";
+import { supabase } from "@/lib/supabase";
 import React, { useEffect, useMemo, useState } from "react";
 import { CITIES, LOCATIONS } from "@/lib/locations";
 
@@ -114,7 +116,7 @@ export default function HomePage() {
 
   const [currentUser, setCurrentUser] = useState<{ name: string; type: AccountType } | null>(null);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [modal, setModal] = useState<null | "login" | "register" | "ilan" | "paket">(null);
+  const [modal, setModal] = useState<null | "auth" | "ilan" | "paket">(null);
   const [msgText, setMsgText] = useState("");
 
   // İlan Ver formu
@@ -138,24 +140,6 @@ export default function HomePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
-
-  // Giriş / Kayıt formu
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPass, setAuthPass] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const [regName, setRegName] = useState("");
-  const [regPhone, setRegPhone] = useState("");
-  const [regCity, setRegCity] = useState("İstanbul");
-  const [regDistrict, setRegDistrict] = useState("Kadıköy");
-  const [regType, setRegType] = useState<AccountType>("bireysel");
-  const [regCompanyTitle, setRegCompanyTitle] = useState("");
-  const [regTaxOffice, setRegTaxOffice] = useState("");
-  const [regTaxNumber, setRegTaxNumber] = useState("");
-  const [regMersis, setRegMersis] = useState("");
-  const [regAuthorized, setRegAuthorized] = useState("");
-  const [regSpecialty, setRegSpecialty] = useState("Ekran & Batarya Değişimi");
-  const [regAddress, setRegAddress] = useState("");
-  const [regTerms, setRegTerms] = useState(false);
 
   const availablePhoneModels = useMemo(
     () => PHONE_BRAND_MODELS[fBrand] ?? ["Diğer"],
@@ -211,6 +195,38 @@ export default function HomePage() {
     if (new URLSearchParams(window.location.search).get("admin") === "1") {
       setAdminOpen(true);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const syncSession = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const email = data.session?.user?.email;
+        if (active && email) {
+          const user = { name: email.split("@")[0] || "Üye", type: "bireysel" as AccountType };
+          setCurrentUser(user);
+          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        }
+      } catch {}
+    };
+    syncSession();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      const email = session?.user?.email;
+      if (email) {
+        const user = { name: email.split("@")[0] || "Üye", type: "bireysel" as AccountType };
+        setCurrentUser(user);
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        setModal((prev) => (prev === "auth" ? null : prev));
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -475,63 +491,10 @@ export default function HomePage() {
     );
   }
 
-  function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    const user = { name: authEmail.split("@")[0] || "Üye", type: "bireysel" as AccountType };
-    setCurrentUser(user);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-    setAuthEmail("");
-    setAuthPass("");
-    setModal(null);
-  }
-
-  function handleRegister(e: React.FormEvent) {
-    e.preventDefault();
-    if (!regTerms) {
-      alert("Devam etmek için üyelik koşullarını ve KVKK aydınlatma metnini onaylayın.");
-      return;
-    }
-    if ((regType === "magaza" || regType === "servis") && regTaxNumber.replace(/\D/g, "").length < 10) {
-      alert("Mağaza ve teknik servis üyeliği için geçerli bir Vergi Numarası (en az 10 hane) girin.");
-      return;
-    }
-    const user = { name: regName.trim() || "Üye", type: regType };
-    setCurrentUser(user);
-    localStorage.setItem(
-      USER_KEY,
-      JSON.stringify({
-        ...user,
-        companyTitle: regCompanyTitle.trim(),
-        taxOffice: regTaxOffice.trim(),
-        taxNumber: regTaxNumber.trim(),
-        mersis: regMersis.trim(),
-        authorized: regAuthorized.trim(),
-        city: regCity,
-        district: regDistrict,
-        address: regAddress.trim(),
-        specialty: regType === "servis" ? regSpecialty : undefined,
-      })
-    );
-    setRegName("");
-    setRegPhone("");
-    setRegCompanyTitle("");
-    setRegTaxOffice("");
-    setRegTaxNumber("");
-    setRegMersis("");
-    setRegAuthorized("");
-    setRegAddress("");
-    setAuthEmail("");
-    setAuthPass("");
-    setRegTerms(false);
-    setModal(null);
-    alert(
-      regType === "bireysel"
-        ? "Bireysel hesabınız oluşturuldu."
-        : "Kurumsal üyelik başvurunuz alındı. Vergi bilgileriniz kontrol sonrası onaylı rozetle tanımlanacaktır."
-    );
-  }
-
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await supabase.auth.signOut();
+    } catch {}
     setCurrentUser(null);
     localStorage.removeItem(USER_KEY);
   }
@@ -591,9 +554,9 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                <button onClick={() => setModal("login")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Giriş Yap</button>
+                <button onClick={() => setModal("auth")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Giriş Yap</button>
                 <span className="text-slate-300">|</span>
-                <button onClick={() => setModal("register")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Hesap Aç</button>
+                <button onClick={() => setModal("auth")} className="px-2.5 py-1.5 text-slate-700 hover:text-[#7C3AED]">Hesap Aç</button>
               </>
             )}
             <button
@@ -1097,118 +1060,17 @@ export default function HomePage() {
         </div>
       )}
 
-      {modal === "login" && (
+      {modal === "auth" && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-base">CEPIO’ya Giriş Yap</h3>
-              <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
-            </div>
-            <form onSubmit={handleLogin} className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">E-posta veya Cep Telefonu</label>
-                <input required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="ornek@mail.com" className="w-full border rounded-lg px-3 py-2" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Şifre</label>
-                <div className="relative">
-                  <input required type={showPass ? "text" : "password"} value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="••••••••" className="w-full border rounded-lg px-3 py-2 pr-14" />
-                  <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-2.5 top-2.5 text-[11px] font-bold text-indigo-600">{showPass ? "Gizle" : "Göster"}</button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-[#7C3AED]" /> Beni hatırla</label>
-                <button type="button" onClick={() => alert("Şifre sıfırlama bağlantısı demo modda pasiftir.")} className="text-[#7C3AED] font-semibold">Şifremi unuttum</button>
-              </div>
-              <button type="submit" className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold">Giriş Yap</button>
-            </form>
-            <div className="text-center text-xs text-slate-500">
-              Hesabınız yok mu? <button onClick={() => setModal("register")} className="text-[#7C3AED] font-bold">Ücretsiz Hesap Aç</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {modal === "register" && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-base">Ücretsiz Hesap Aç</h3>
-              <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
-            </div>
-            <form onSubmit={handleRegister} className="space-y-3 text-sm">
-              <div className="grid grid-cols-3 gap-1.5 text-xs font-bold">
-                {(["bireysel", "magaza", "servis"] as AccountType[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setRegType(t)}
-                    className={`py-2 rounded-lg border ${regType === t ? "bg-[#6366F1] text-white border-[#6366F1]" : "bg-slate-50 text-slate-700 border-slate-200"}`}
-                  >
-                    {t === "bireysel" ? "Bireysel" : t === "magaza" ? "Mağaza" : "Teknik Servis"}
-                  </button>
-                ))}
-              </div>
-              <input required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={regType === "bireysel" ? "Ad Soyad" : "Mağaza / Servis Tabela Adı"} className="w-full border rounded-lg px-3 py-2" />
-              {(regType === "magaza" || regType === "servis") && (
-                <div className="space-y-2.5 bg-indigo-50/60 border border-indigo-100 rounded-xl p-3">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Kurumsal ve Vergi Bilgileri</div>
-                  <input required value={regCompanyTitle} onChange={(e) => setRegCompanyTitle(e.target.value)} placeholder="Firma Resmi Unvanı (Ltd. Şti. / Şahıs Firması)" className="w-full bg-white border rounded-lg px-3 py-2 text-xs" />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input required value={regTaxOffice} onChange={(e) => setRegTaxOffice(e.target.value)} placeholder="Vergi Dairesi" className="bg-white border rounded-lg px-3 py-2 text-xs" />
-                    <input required value={regTaxNumber} onChange={(e) => setRegTaxNumber(e.target.value)} placeholder="Vergi No (10 hane)" maxLength={11} className="bg-white border rounded-lg px-3 py-2 text-xs" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input value={regMersis} onChange={(e) => setRegMersis(e.target.value)} placeholder="MERSİS No (isteğe bağlı)" className="bg-white border rounded-lg px-3 py-2 text-xs" />
-                    <input required value={regAuthorized} onChange={(e) => setRegAuthorized(e.target.value)} placeholder="Yetkili Ad Soyad" className="bg-white border rounded-lg px-3 py-2 text-xs" />
-                  </div>
-                  {regType === "servis" && (
-                    <select value={regSpecialty} onChange={(e) => setRegSpecialty(e.target.value)} className="w-full bg-white border rounded-lg px-3 py-2 text-xs">
-                      <option value="Ekran & Batarya Değişimi">Uzmanlık: Ekran & Batarya Değişimi</option>
-                      <option value="Anakart & Mikro Lehim">Uzmanlık: Anakart & Mikro Lehim</option>
-                      <option value="Face ID & Kamera Onarımı">Uzmanlık: Face ID & Kamera Onarımı</option>
-                      <option value="Yazılım & Genel Servis">Uzmanlık: Yazılım & Genel Servis</option>
-                    </select>
-                  )}
-                  <textarea required value={regAddress} onChange={(e) => setRegAddress(e.target.value)} rows={2} placeholder="Açık iş yeri adresi (Mahalle, Cadde, No, Kat...)" className="w-full bg-white border rounded-lg px-3 py-2 text-xs" />
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <input required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="Cep Telefonu" className="border rounded-lg px-3 py-2" />
-                <select
-                  value={regCity}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setRegCity(val);
-                    setRegDistrict((LOCATIONS[val] || ["Merkez"])[0]);
-                  }}
-                  className="border rounded-lg px-3 py-2"
-                >
-                  {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              {(regType === "magaza" || regType === "servis") && (
-                <select value={regDistrict} onChange={(e) => setRegDistrict(e.target.value)} className="w-full border rounded-lg px-3 py-2">
-                  {(LOCATIONS[regCity] || ["Merkez"]).map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              )}
-              <input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="E-posta adresi" className="w-full border rounded-lg px-3 py-2" />
-              <input required type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="Şifre (min 6 karakter)" className="w-full border rounded-lg px-3 py-2" />
-              <div className="flex items-start gap-2 text-xs text-slate-600">
-                <input type="checkbox" checked={regTerms} onChange={(e) => setRegTerms(e.target.checked)} className="accent-[#7C3AED] mt-0.5" />
-                <span>
-                  Üyelik koşullarını ve{" "}
-                  <a href="/kvkk" target="_blank" rel="noopener noreferrer" className="text-[#7C3AED] font-bold underline hover:text-[#6D28D9]">
-                    KVKK Aydınlatma Metni’ni
-                  </a>{" "}
-                  okudum, kabul ediyorum.
-                </span>
-              </div>
-              <button type="submit" className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold">Hesap Oluştur</button>
-            </form>
-            <div className="text-center text-xs text-slate-500">
-              Zaten üye misiniz? <button onClick={() => setModal("login")} className="text-[#7C3AED] font-bold">Giriş Yap</button>
-            </div>
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 max-h-[92vh] overflow-y-auto relative">
+            <button
+              type="button"
+              onClick={() => setModal(null)}
+              className="absolute top-3 right-3 z-10 text-slate-500 hover:text-slate-800 font-bold"
+            >
+              ✕
+            </button>
+            <AuthScreen />
           </div>
         </div>
       )}
