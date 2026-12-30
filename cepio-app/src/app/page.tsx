@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import React, { useEffect, useMemo, useState } from "react";
 import { CITIES, LOCATIONS } from "@/lib/locations";
 
-type Category = "telefon" | "aksesuar" | "tamir";
+type Category = "telefon" | "aksesuar" | "giyilebilir" | "tamir";
 type Status = "approved" | "pending" | "rejected";
 type AccountType = "bireysel" | "magaza" | "servis";
 
@@ -42,6 +42,8 @@ const INITIAL_LISTINGS: Listing[] = [
   { id: 1006, category: "telefon", brand: "Huawei", model: "P60 Pro", price: 29900, city: "Gaziantep", district: "Şehitkamil", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#5b21b6", desc: "Temiz kullanım, kamera sorunsuz.", storage: "256 GB", battery: "%91", condition: "Çok İyi", warranty: "Yok" },
   { id: 1007, category: "aksesuar", brand: "Apple", model: "MagSafe 20W", price: 1150, city: "İstanbul", district: "Şişli", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#4338ca", desc: "Orijinal kutulu hızlı şarj adaptörü." },
   { id: 1008, category: "aksesuar", brand: "Spigen", model: "Liquid Kılıf", price: 850, city: "Bursa", district: "Nilüfer", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#334155", desc: "Sıfır ayarında darbe emici kılıf." },
+  { id: 1013, category: "giyilebilir", brand: "Apple", model: "Watch Ultra 2", price: 28500, city: "İstanbul", district: "Kadıköy", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#312e81", desc: "49 mm titanyum kasa, pil %96, Alpine kordon." },
+  { id: 1014, category: "giyilebilir", brand: "Samsung", model: "Galaxy Watch 6", price: 7900, city: "Ankara", district: "Çankaya", seller: "Bireysel", featured: false, status: "approved", color: "#4c1d95", desc: "44 mm LTE, çiziksiz ekran, kutulu." },
   { id: 1009, category: "tamir", brand: "Ekran Tamiri", model: "OLED Ekran", price: 4500, city: "İstanbul", district: "Kartal", seller: "Onaylı Servis", featured: true, status: "approved", color: "#6d28d9", desc: "Aynı gün True Tone aktarımlı ekran değişimi." },
   { id: 1010, category: "tamir", brand: "Anakart", model: "Face ID", price: 2800, city: "Antalya", district: "Muratpaşa", seller: "Onaylı Servis", featured: false, status: "approved", color: "#312e81", desc: "Mikro lehimleme ve entegre onarımı." },
   { id: 1011, category: "telefon", brand: "OnePlus", model: "12 256GB", price: 34500, city: "Kocaeli", district: "İzmit", seller: "Bireysel", featured: false, status: "pending", color: "#4c1d95", desc: "Az kullanılmış." },
@@ -201,7 +203,6 @@ export default function HomePage() {
       setAdminOpen(true);
     }
 
-    // Supabase listings tablosundan canlı kayıtları çek
     let active = true;
     const loadRemoteListings = async () => {
       try {
@@ -338,7 +339,6 @@ export default function HomePage() {
     [listings, activeTab]
   );
 
-  // Büyük/küçük harf duyarsız marka gruplama (ör. APPLE + Apple => Apple)
   const brandOptions = useMemo(() => {
     const map: Record<string, { key: string; label: string; count: number }> = {};
     for (const l of approvedInTab) {
@@ -615,6 +615,7 @@ export default function HomePage() {
   const pageTitles: Record<Category, string> = {
     telefon: "Telefon Vitrini",
     aksesuar: "Aksesuar Vitrini",
+    giyilebilir: "Giyilebilir Teknoloji Vitrini",
     tamir: "Tamir & Teknik Servis Vitrini",
   };
 
@@ -636,7 +637,7 @@ export default function HomePage() {
           </div>
 
           <nav className="flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold">
-            {(["telefon", "aksesuar", "tamir"] as Category[]).map((tab) => (
+            {(["telefon", "aksesuar", "giyilebilir", "tamir"] as Category[]).map((tab) => (
               <button
                 key={tab}
                 onClick={() => switchTab(tab)}
@@ -644,7 +645,13 @@ export default function HomePage() {
                   activeTab === tab ? "bg-[#6366F1] text-white" : "bg-slate-100 hover:bg-indigo-50 text-slate-700"
                 }`}
               >
-                {tab === "telefon" ? "Telefonlar" : tab === "aksesuar" ? "Aksesuarlar" : "Tamir / Servis"}
+                {tab === "telefon"
+                  ? "Telefonlar"
+                  : tab === "aksesuar"
+                  ? "Aksesuarlar"
+                  : tab === "giyilebilir"
+                  ? "Giyilebilir Teknoloji"
+                  : "Tamir / Servis"}
               </button>
             ))}
           </nav>
@@ -698,7 +705,7 @@ export default function HomePage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Örn: iPhone 15, S24..."
+              placeholder="Örn: iPhone 15, Watch Ultra..."
               className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
             />
           </div>
@@ -990,6 +997,7 @@ export default function HomePage() {
                 >
                   <option value="telefon">Telefon</option>
                   <option value="aksesuar">Aksesuar</option>
+                  <option value="giyilebilir">Giyilebilir Teknoloji</option>
                   <option value="tamir">Tamir / Servis</option>
                 </select>
                 {fCat === "telefon" ? (
@@ -1010,7 +1018,13 @@ export default function HomePage() {
                     required
                     value={fBrand}
                     onChange={(e) => setFBrand(e.target.value)}
-                    placeholder={fCat === "tamir" ? "Hizmet Türü (ör: Ekran Tamiri)" : "Marka (ör: Apple, Spigen)"}
+                    placeholder={
+                      fCat === "tamir"
+                        ? "Hizmet Türü (ör: Ekran Tamiri)"
+                        : fCat === "giyilebilir"
+                        ? "Marka (ör: Apple, Samsung, Huawei)"
+                        : "Marka (ör: Apple, Spigen)"
+                    }
                     className="border rounded-lg px-3 py-2"
                   />
                 )}
@@ -1035,7 +1049,13 @@ export default function HomePage() {
                     required
                     value={fModel}
                     onChange={(e) => setFModel(e.target.value)}
-                    placeholder={fCat === "tamir" ? "Cihaz / Kısa Başlık" : "Model / Kısa Başlık"}
+                    placeholder={
+                      fCat === "tamir"
+                        ? "Cihaz / Kısa Başlık"
+                        : fCat === "giyilebilir"
+                        ? "Model / Kasa Boyutu (ör: Watch Ultra 2 49mm)"
+                        : "Model / Kısa Başlık"
+                    }
                     className="border rounded-lg px-3 py-2"
                   />
                 )}
@@ -1066,6 +1086,21 @@ export default function HomePage() {
                     <option value="Çok İyi">Çok İyi</option>
                     <option value="İyi">İyi</option>
                     <option value="Orta">Orta</option>
+                  </select>
+                  <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
+                    <option value="Var">Garanti Var</option>
+                    <option value="Yok">Garanti Yok</option>
+                  </select>
+                </div>
+              )}
+
+              {fCat === "giyilebilir" && (
+                <div className="grid grid-cols-3 gap-2">
+                  <input value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil % (ör: 95)" className="border rounded-lg px-2 py-2 text-xs" />
+                  <select value={fCondition} onChange={(e) => setFCondition(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
+                    <option value="Sıfır / Kutulu">Sıfır / Kutulu</option>
+                    <option value="Çok İyi">Çok İyi</option>
+                    <option value="İyi">İyi</option>
                   </select>
                   <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
                     <option value="Var">Garanti Var</option>
