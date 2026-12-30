@@ -42,6 +42,7 @@ export default function ToptanIlanVerPage() {
   const [wPartStatus, setWPartStatus] = useState("Değişensiz / Orijinal");
   const [wBoxStatus, setWBoxStatus] = useState("Kutulu");
   const [creating, setCreating] = useState(false);
+  const [wFiles, setWFiles] = useState<File[]>([]);
 
   const [banner, setBanner] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -153,6 +154,21 @@ export default function ToptanIlanVerPage() {
 
     setCreating(true);
     try {
+      const uploadedUrls: string[] = [];
+      for (const file of wFiles.slice(0, 5)) {
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext || "jpg"}`;
+        const { error: upErr } = await supabase.storage
+          .from("wholesale-images")
+          .upload(filePath, file, { upsert: false });
+        if (upErr) {
+          setErrorMsg(`Görsel yüklenemedi: ${upErr.message}`);
+          return;
+        }
+        const { data: pub } = supabase.storage.from("wholesale-images").getPublicUrl(filePath);
+        if (pub?.publicUrl) uploadedUrls.push(pub.publicUrl);
+      }
+
       const { error } = await supabase.from("wholesale_listings").insert({
         owner_id: userId,
         category: wCat,
@@ -171,6 +187,7 @@ export default function ToptanIlanVerPage() {
           parts: wPartStatus,
           box: wBoxStatus,
         },
+        image_urls: uploadedUrls,
         status: "pending",
       });
 
@@ -181,6 +198,7 @@ export default function ToptanIlanVerPage() {
 
       setWPrice("");
       setWDesc("");
+      setWFiles([]);
       setBanner("Toptan ilanınız yönetici onayına gönderildi. Yönetim panelinde onaylandığında B2B vitrininde yayınlanacaktır.");
     } finally {
       setCreating(false);
@@ -509,6 +527,24 @@ export default function ToptanIlanVerPage() {
                     </select>
                   </div>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-2">
+                <label className="block text-[11px] font-semibold text-slate-300">
+                  Lot / Koli Fotoğrafları (En fazla 5 adet)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => setWFiles(Array.from(e.target.files ?? []).slice(0, 5))}
+                  className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-indigo-500"
+                />
+                {wFiles.length > 0 && (
+                  <div className="text-[11px] text-indigo-300">
+                    Seçili görseller: {wFiles.map((f) => f.name).join(", ")}
+                  </div>
+                )}
               </div>
 
               <button
