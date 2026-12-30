@@ -487,139 +487,169 @@ export default function ToptanPage() {
 
                 <form onSubmit={handleCreateWholesaleListing} className="space-y-3 text-sm">
                   <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={wCat}
-                      onChange={(e) => handleCategoryChange(e.target.value as WholesaleCategory)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    >
-                      <option value="telefon">Telefon Lot</option>
-                      <option value="aksesuar">Aksesuar Koli</option>
-                      <option value="giyilebilir">Giyilebilir Lot</option>
-                      <option value="tamir">Servis Parça</option>
-                    </select>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Kategori</label>
+                      <select
+                        value={wCat}
+                        onChange={(e) => handleCategoryChange(e.target.value as WholesaleCategory)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      >
+                        <option value="telefon">Telefon Lot</option>
+                        <option value="aksesuar">Aksesuar Koli</option>
+                        <option value="giyilebilir">Giyilebilir Lot</option>
+                        <option value="tamir">Servis Parça</option>
+                      </select>
+                    </div>
 
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Marka</label>
+                      {wCat === "telefon" ? (
+                        <select
+                          required
+                          value={wBrand || PHONE_BRANDS[0]}
+                          onChange={(e) => handleBrandChange(e.target.value)}
+                          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                        >
+                          {PHONE_BRANDS.map((brandName) => (
+                            <option key={brandName} value={brandName}>
+                              {brandName}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          required
+                          value={wBrand}
+                          onChange={(e) => setWBrand(e.target.value)}
+                          placeholder="Marka (ör: Spigen)"
+                          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      {wCat === "telefon" ? "Model" : "Model / Koli İçeriği"}
+                    </label>
                     {wCat === "telefon" ? (
                       <select
                         required
-                        value={wBrand || PHONE_BRANDS[0]}
-                        onChange={(e) => handleBrandChange(e.target.value)}
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                        value={wModel || availablePhoneModels[0]}
+                        onChange={(e) => setWModel(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                       >
-                        {PHONE_BRANDS.map((brandName) => (
-                          <option key={brandName} value={brandName}>
-                            {brandName}
+                        {availablePhoneModels.map((modelName) => (
+                          <option key={modelName} value={modelName}>
+                            {modelName}
                           </option>
                         ))}
                       </select>
                     ) : (
                       <input
                         required
-                        value={wBrand}
-                        onChange={(e) => setWBrand(e.target.value)}
-                        placeholder="Marka (ör: Spigen)"
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                        value={wModel}
+                        onChange={(e) => setWModel(e.target.value)}
+                        placeholder="Model / Koli İçeriği"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                       />
                     )}
                   </div>
 
-                  {wCat === "telefon" ? (
-                    <select
-                      required
-                      value={wModel || availablePhoneModels[0]}
-                      onChange={(e) => setWModel(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    >
-                      {availablePhoneModels.map((modelName) => (
-                        <option key={modelName} value={modelName}>
-                          {modelName}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      required
-                      value={wModel}
-                      onChange={(e) => setWModel(e.target.value)}
-                      placeholder="Model / Koli İçeriği"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
-                  )}
-
                   <div className="grid grid-cols-3 gap-2">
-                    <input
-                      required
-                      type="number"
-                      min={50}
-                      value={wPrice}
-                      onChange={(e) => setWPrice(e.target.value)}
-                      placeholder="Birim TL"
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
-                    <input
-                      required
-                      type="number"
-                      min={1}
-                      value={wMinQty}
-                      onChange={(e) => setWMinQty(e.target.value)}
-                      placeholder="Min Adet"
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
-                    <input
-                      required
-                      type="number"
-                      min={1}
-                      value={wStockQty}
-                      onChange={(e) => setWStockQty(e.target.value)}
-                      placeholder="Stok"
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Birim Fiyat (TL)</label>
+                      <input
+                        required
+                        type="number"
+                        min={50}
+                        value={wPrice}
+                        onChange={(e) => setWPrice(e.target.value)}
+                        placeholder="Örn: 48500"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Min. Adet</label>
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        value={wMinQty}
+                        onChange={(e) => setWMinQty(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Stok Adedi</label>
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        value={wStockQty}
+                        onChange={(e) => setWStockQty(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2">
-                    <select
-                      value={wInvoice}
-                      onChange={(e) => setWInvoice(e.target.value)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
-                    >
-                      <option value="Faturalı">Faturalı</option>
-                      <option value="e-Fatura">e-Fatura</option>
-                      <option value="e-Arşiv">e-Arşiv</option>
-                    </select>
-                    <select
-                      value={wCity}
-                      onChange={(e) => {
-                        const c = e.target.value;
-                        setWCity(c);
-                        setWDistrict((LOCATIONS[c] || ["Merkez"])[0]);
-                      }}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
-                    >
-                      {CITIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={wDistrict}
-                      onChange={(e) => setWDistrict(e.target.value)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
-                    >
-                      {(LOCATIONS[wCity] || ["Merkez"]).map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fatura Tipi</label>
+                      <select
+                        value={wInvoice}
+                        onChange={(e) => setWInvoice(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                      >
+                        <option value="Faturalı">Faturalı</option>
+                        <option value="e-Fatura">e-Fatura</option>
+                        <option value="e-Arşiv">e-Arşiv</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">İl</label>
+                      <select
+                        value={wCity}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          setWCity(c);
+                          setWDistrict((LOCATIONS[c] || ["Merkez"])[0]);
+                        }}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                      >
+                        {CITIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">İlçe</label>
+                      <select
+                        value={wDistrict}
+                        onChange={(e) => setWDistrict(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+                      >
+                        {(LOCATIONS[wCity] || ["Merkez"]).map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
-                  <textarea
-                    rows={3}
-                    value={wDesc}
-                    onChange={(e) => setWDesc(e.target.value)}
-                    placeholder="Kondisyon, vade/teslim notu, garanti detayı..."
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Açıklama / Kondisyon</label>
+                    <textarea
+                      rows={3}
+                      value={wDesc}
+                      onChange={(e) => setWDesc(e.target.value)}
+                      placeholder="Kondisyon, vade/teslim notu, garanti detayı..."
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    />
+                  </div>
 
                   <button
                     type="submit"
