@@ -79,6 +79,23 @@ const DEMO_WHOLESALE_LISTINGS: WholesaleListing[] = [
   },
 ];
 
+function parseImageUrls(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((x) => String(x || "").trim()).filter((x) => x.startsWith("http"));
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((x) => String(x || "").trim()).filter((x) => x.startsWith("http"));
+      }
+    } catch {}
+    const matches = raw.match(/https?:\/\/[^"\s,}]+/g);
+    return matches ?? [];
+  }
+  return [];
+}
+
 export default function ToptanPage() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
@@ -425,7 +442,19 @@ export default function ToptanPage() {
                   key={item.id}
                   className="rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col justify-between gap-3"
                 >
-                  <div className="space-y-1.5">
+                    {item.image_urls && item.image_urls[0] && (
+                      <img
+                        src={item.image_urls[0]}
+                        alt={`${item.brand} ${item.model}`}
+                        className="w-full h-40 object-cover rounded-xl border border-slate-800 bg-slate-950 mb-3"
+                        onError={(e) => {
+                          const el = e.currentTarget as HTMLImageElement;
+                          el.style.borderColor = "#f43f5e";
+                          el.alt = "Görsel yüklenemedi";
+                        }}
+                      />
+                    )}
+                    <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-indigo-300 font-bold">
                       <span>{item.category.toUpperCase()}</span>
                       <span>{item.invoice_type}</span>
