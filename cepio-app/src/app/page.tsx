@@ -53,6 +53,10 @@ const USER_KEY = "cepio_demo_user_v1";
 const DRAFT_KEY = "cepio_ilan_draft_v1";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+function normalizeBrandKey(brand: string) {
+  return brand.trim().toLocaleLowerCase("tr-TR");
+}
+
 function shortTitle(brand: string, model: string) {
   return `${brand} ${model}`.trim().split(/\s+/).slice(0, 3).join(" ");
 }
@@ -104,7 +108,7 @@ export default function HomePage() {
 
   const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
   const [activeTab, setActiveTab] = useState<Category>("telefon");
-  const [selectedBrand, setSelectedBrand] = useState("");
+  const [selectedBrandKey, setSelectedBrandKey] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"featured" | "priceAsc" | "priceDesc">("featured");
   const [city, setCity] = useState("");
@@ -118,6 +122,7 @@ export default function HomePage() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [modal, setModal] = useState<null | "auth" | "ilan" | "paket">(null);
   const [msgText, setMsgText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   // İlan Ver formu
   const [fCat, setFCat] = useState<Category>("telefon");
@@ -195,6 +200,50 @@ export default function HomePage() {
     if (new URLSearchParams(window.location.search).get("admin") === "1") {
       setAdminOpen(true);
     }
+
+    // Supabase listings tablosundan canlı kayıtları çek
+    let active = true;
+    const loadRemoteListings = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("listings")
+          .select("*")
+          .order("id", { ascending: false });
+
+        if (!active || error || !Array.isArray(data) || data.length === 0) return;
+
+        const mapped: Listing[] = data.map((row: Record<string, unknown>) => ({
+          id: Number(row.id ?? Date.now() % 100000),
+          category: (row.category as Category) || "telefon",
+          brand: String(row.brand ?? "Diğer"),
+          model: String(row.model ?? ""),
+          price: Number(row.price ?? 0),
+          city: String(row.city ?? "İstanbul"),
+          district: String(row.district ?? "Merkez"),
+          seller: String(row.seller ?? "Bireysel"),
+          featured: Boolean(row.featured ?? false),
+          status: (row.status as Status) || "pending",
+          color: String(row.color ?? "#4c1d95"),
+          desc: String(row.desc ?? row.description ?? "Detaylı bilgi için satıcıya mesaj gönderebilirsiniz."),
+          images: Array.isArray(row.images) ? (row.images as string[]) : undefined,
+          storage: row.storage ? String(row.storage) : undefined,
+          battery: row.battery ? String(row.battery) : undefined,
+          condition: row.condition ? String(row.condition) : undefined,
+          warranty: row.warranty ? String(row.warranty) : undefined,
+          turnaround: row.turnaround ? String(row.turnaround) : undefined,
+          partQuality: row.part_quality ? String(row.part_quality) : row.partQuality ? String(row.partQuality) : undefined,
+          swap: typeof row.swap === "boolean" ? row.swap : false,
+          phone: row.phone ? String(row.phone) : undefined,
+        }));
+
+        setListings(mapped);
+      } catch {}
+    };
+    loadRemoteListings();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -289,23 +338,32 @@ export default function HomePage() {
     [listings, activeTab]
   );
 
-  const brandCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const l of approvedInTab) map[l.brand] = (map[l.brand] || 0) + 1;
-    return map;
+  // Büyük/küçük harf duyarsız marka gruplama (ör. APPLE + Apple => Apple)
+  const brandOptions = useMemo(() => {
+    const map: Record<string, { key: string; label: string; count: number }> = {};
+    for (const l of approvedInTab) {
+      const key = normalizeBrandKey(l.brand);
+      if (!key) continue;
+      if (!map[key]) {
+        const canonical = PHONE_BRANDS.find((b) => normalizeBrandKey(b) === key) ?? l.brand.trim();
+        map[key] = { key, label: canonical, count: 0 };
+      }
+      map[key].count += 1;
+    }
+    return Object.values(map).sort((a, b) => a.label.localeCompare(b.label, "tr-TR"));
   }, [approvedInTab]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim().toLocaleLowerCase("tr-TR");
     const minP = Number(minPrice || 0);
     const maxP = Number(maxPrice || Infinity);
 
     const list = approvedInTab.filter((l) => {
-      if (selectedBrand && l.brand !== selectedBrand) return false;
+      if (selectedBrandKey && normalizeBrandKey(l.brand) !== selectedBrandKey) return false;
       if (city && l.city !== city) return false;
       if (district && l.district !== district) return false;
       if (l.price < minP || l.price > maxP) return false;
-      if (q && !`${l.brand} ${l.model} ${l.city} ${l.district}`.toLowerCase().includes(q)) return false;
+      if (q && !`${l.brand} ${l.model} ${l.city} ${l.district}`.toLocaleLowerCase("tr-TR").includes(q)) return false;
       return true;
     });
 
@@ -313,13 +371,13 @@ export default function HomePage() {
     if (sort === "priceAsc") list.sort((a, b) => a.price - b.price);
     if (sort === "priceDesc") list.sort((a, b) => b.price - a.price);
     return list;
-  }, [approvedInTab, selectedBrand, city, district, minPrice, maxPrice, search, sort]);
+  }, [approvedInTab, selectedBrandKey, city, district, minPrice, maxPrice, search, sort]);
 
   const pendingListings = useMemo(() => listings.filter((l) => l.status === "pending"), [listings]);
 
   function switchTab(tab: Category) {
     setActiveTab(tab);
-    setSelectedBrand("");
+    setSelectedBrandKey("");
   }
 
   function onFilterCityChange(val: string) {
@@ -413,7 +471,7 @@ export default function HomePage() {
   }
 
   function resetFilters() {
-    setSelectedBrand("");
+    setSelectedBrandKey("");
     setSearch("");
     setCity("");
     setDistrict("");
@@ -422,7 +480,7 @@ export default function HomePage() {
     setSort("featured");
   }
 
-  function handleCreateListing(e: React.FormEvent) {
+  async function handleCreateListing(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
@@ -457,6 +515,13 @@ export default function HomePage() {
       return;
     }
 
+    const sellerLabel =
+      currentUser?.type === "magaza"
+        ? "Onaylı Mağaza"
+        : currentUser?.type === "servis"
+        ? "Onaylı Servis"
+        : "Bireysel";
+
     const newItem: Listing = {
       id: Date.now() % 100000,
       category: fCat,
@@ -465,7 +530,7 @@ export default function HomePage() {
       price: Math.round(price),
       city: fCity,
       district: fDistrict,
-      seller: currentUser?.type === "magaza" ? "Onaylı Mağaza" : currentUser?.type === "servis" ? "Onaylı Servis" : "Bireysel",
+      seller: sellerLabel,
       featured: false,
       status: "pending",
       color: "#4c1d95",
@@ -481,14 +546,49 @@ export default function HomePage() {
       phone: phoneDigits ? formatPhone(phoneDigits) : undefined,
     };
 
-    setListings((prev) => [newItem, ...prev]);
-    clearDraft();
-    setModal(null);
-    alert(
-      fFeatured
-        ? "İlanınız onay kuyruğuna alındı. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
-        : "İlanınız onay kuyruğuna alındı. Alt kısımdaki Yönetici Girişi'nden (şifre: cepio) onaylayıp vitrine çıkarabilirsiniz."
-    );
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.from("listings").insert({
+        category: newItem.category,
+        brand: newItem.brand,
+        model: newItem.model,
+        price: newItem.price,
+        city: newItem.city,
+        district: newItem.district,
+        seller: newItem.seller,
+        featured: newItem.featured,
+        status: newItem.status,
+        color: newItem.color,
+        desc: newItem.desc,
+        images: newItem.images ?? [],
+        storage: newItem.storage ?? null,
+        battery: newItem.battery ?? null,
+        condition: newItem.condition ?? null,
+        warranty: newItem.warranty ?? null,
+        turnaround: newItem.turnaround ?? null,
+        part_quality: newItem.partQuality ?? null,
+        swap: Boolean(newItem.swap),
+        phone: newItem.phone ?? null,
+      });
+
+      if (error) {
+        setFormError(`Supabase kayıt hatası: ${error.message}`);
+        return;
+      }
+
+      setListings((prev) => [newItem, ...prev]);
+      clearDraft();
+      setModal(null);
+      alert(
+        fFeatured
+          ? "İlanınız Supabase onay kuyruğuna kaydedildi. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
+          : "İlanınız Supabase onay kuyruğuna kaydedildi."
+      );
+    } catch {
+      setFormError("Sunucuya bağlanırken bir hata oluştu. Lütfen tekrar deneyin.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleLogout() {
@@ -499,8 +599,11 @@ export default function HomePage() {
     localStorage.removeItem(USER_KEY);
   }
 
-  function reviewListing(id: number, status: Status) {
+  async function reviewListing(id: number, status: Status) {
     setListings((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+    try {
+      await supabase.from("listings").update({ status }).eq("id", id);
+    } catch {}
   }
 
   function openAdminPrompt() {
@@ -617,28 +720,26 @@ export default function HomePage() {
             <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Markalar</div>
             <div className="bg-white border border-slate-200 rounded-xl p-2 space-y-1 max-h-60 overflow-y-auto">
               <button
-                onClick={() => setSelectedBrand("")}
+                onClick={() => setSelectedBrandKey("")}
                 className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
-                  selectedBrand === "" ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
+                  selectedBrandKey === "" ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
                 }`}
               >
                 <span>Tümü</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{approvedInTab.length}</span>
               </button>
-              {Object.keys(brandCounts)
-                .sort()
-                .map((b) => (
-                  <button
-                    key={b}
-                    onClick={() => setSelectedBrand(b)}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
-                      selectedBrand === b ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
-                    }`}
-                  >
-                    <span className="truncate">{b}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{brandCounts[b]}</span>
-                  </button>
-                ))}
+              {brandOptions.map((b) => (
+                <button
+                  key={b.key}
+                  onClick={() => setSelectedBrandKey(b.key)}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
+                    selectedBrandKey === b.key ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
+                  }`}
+                >
+                  <span className="truncate">{b.label}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{b.count}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -1050,10 +1151,10 @@ export default function HomePage() {
 
               <button
                 type="submit"
-                disabled={photoBusy}
+                disabled={photoBusy || submitting}
                 className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white font-bold"
               >
-                {photoBusy ? "Görseller Hazırlanıyor..." : "Onay Kuyruğuna Gönder"}
+                {photoBusy ? "Görseller Hazırlanıyor..." : submitting ? "Supabase'e Kaydediliyor..." : "Onay Kuyruğuna Gönder"}
               </button>
             </form>
           </div>
