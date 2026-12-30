@@ -481,7 +481,7 @@ export default function ToptanPage() {
                 <div>
                   <h2 className="text-base font-extrabold text-white">Toptan Lot / Koli Ekle</h2>
                   <p className="text-xs text-slate-400">
-                    {(profile?.companyTitle || profile?.fullName || "").split("@")[0]} • {profile?.accountType.toUpperCase()}
+                    {(profile?.companyTitle || profile?.fullName || "").split("@")[0]} • {(profile?.accountType ?? "bireysel").toUpperCase()}
                   </p>
                 </div>
 
