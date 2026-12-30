@@ -7,7 +7,7 @@ import { CITIES, LOCATIONS } from "@/lib/locations";
 
 type Category = "telefon" | "aksesuar" | "giyilebilir" | "tamir";
 type Status = "approved" | "pending" | "rejected";
-type AccountType = "bireysel" | "magaza" | "servis";
+type AccountType = "bireysel" | "magaza" | "servis" | "toptanci";
 
 interface Listing {
   id: number;
@@ -121,6 +121,7 @@ export default function HomePage() {
   const [adminOpen, setAdminOpen] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<{ name: string; type: AccountType } | null>(null);
+  const [canAccessWholesale, setCanAccessWholesale] = useState(false);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [modal, setModal] = useState<null | "auth" | "ilan" | "paket">(null);
   const [msgText, setMsgText] = useState("");
@@ -249,14 +250,43 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
+
+    const checkUserAndWholesale = async (userId: string, email?: string) => {
+      try {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("full_name, account_type, is_wholesale_approved, is_admin")
+          .eq("id", userId)
+          .maybeSingle();
+
+        if (!active) return;
+
+        const accType = (prof?.account_type as AccountType) || "bireysel";
+        const approvedWholesale = Boolean(
+          prof?.is_admin ||
+            (prof?.is_wholesale_approved && ["magaza", "servis", "toptanci"].includes(accType))
+        );
+        const displayName =
+          prof?.full_name || (email ? email.split("@")[0] : "") || "Üye";
+
+        const user = { name: displayName, type: accType };
+        setCurrentUser(user);
+        setCanAccessWholesale(approvedWholesale);
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+      } catch {
+        if (!active) return;
+        setCanAccessWholesale(false);
+      }
+    };
+
     const syncSession = async () => {
       try {
         const { data } = await supabase.auth.getSession();
-        const email = data.session?.user?.email;
-        if (active && email) {
-          const user = { name: email.split("@")[0] || "Üye", type: "bireysel" as AccountType };
-          setCurrentUser(user);
-          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        const sessionUser = data.session?.user;
+        if (active && sessionUser) {
+          await checkUserAndWholesale(sessionUser.id, sessionUser.email ?? undefined);
+        } else if (active) {
+          setCanAccessWholesale(false);
         }
       } catch {}
     };
@@ -264,12 +294,12 @@ export default function HomePage() {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      const email = session?.user?.email;
-      if (email) {
-        const user = { name: email.split("@")[0] || "Üye", type: "bireysel" as AccountType };
-        setCurrentUser(user);
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
+      const sessionUser = session?.user;
+      if (sessionUser) {
+        checkUserAndWholesale(sessionUser.id, sessionUser.email ?? undefined);
         setModal((prev) => (prev === "auth" ? null : prev));
+      } else {
+        setCanAccessWholesale(false);
       }
     });
 
@@ -520,6 +550,8 @@ export default function HomePage() {
         ? "Onaylı Mağaza"
         : currentUser?.type === "servis"
         ? "Onaylı Servis"
+        : currentUser?.type === "toptanci"
+        ? "Onaylı Toptancı"
         : "Bireysel";
 
     const newItem: Listing = {
@@ -596,6 +628,7 @@ export default function HomePage() {
       await supabase.auth.signOut();
     } catch {}
     setCurrentUser(null);
+    setCanAccessWholesale(false);
     localStorage.removeItem(USER_KEY);
   }
 
@@ -654,6 +687,15 @@ export default function HomePage() {
                   : "Tamir / Servis"}
               </button>
             ))}
+
+            {canAccessWholesale && (
+              <a
+                href="/toptan"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold transition"
+              >
+                Toptan B2B
+              </a>
+            )}
           </nav>
 
           <div className="flex items-center gap-2 text-xs font-semibold">
