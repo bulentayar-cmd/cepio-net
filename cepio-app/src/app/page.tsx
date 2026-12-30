@@ -1,5 +1,5 @@
 "use client";
-
+import { PHONE_BRANDS, PHONE_BRAND_MODELS } from "@/data/phoneCatalog";
 import React, { useEffect, useMemo, useState } from "react";
 import { CITIES, LOCATIONS } from "@/lib/locations";
 
@@ -97,6 +97,9 @@ async function compressImage(file: File): Promise<string> {
 }
 
 export default function HomePage() {
+  const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
+  const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
+
   const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
   const [activeTab, setActiveTab] = useState<Category>("telefon");
   const [selectedBrand, setSelectedBrand] = useState("");
@@ -116,8 +119,8 @@ export default function HomePage() {
 
   // İlan Ver formu
   const [fCat, setFCat] = useState<Category>("telefon");
-  const [fBrand, setFBrand] = useState("");
-  const [fModel, setFModel] = useState("");
+  const [fBrand, setFBrand] = useState(defaultBrand);
+  const [fModel, setFModel] = useState(defaultModel);
   const [fPrice, setFPrice] = useState("");
   const [fCity, setFCity] = useState("İstanbul");
   const [fDistrict, setFDistrict] = useState("Kadıköy");
@@ -153,6 +156,30 @@ export default function HomePage() {
   const [regSpecialty, setRegSpecialty] = useState("Ekran & Batarya Değişimi");
   const [regAddress, setRegAddress] = useState("");
   const [regTerms, setRegTerms] = useState(false);
+
+  const availablePhoneModels = useMemo(
+    () => PHONE_BRAND_MODELS[fBrand] ?? ["Diğer"],
+    [fBrand]
+  );
+
+  function handleFormCategoryChange(nextCat: Category) {
+    setFCat(nextCat);
+    if (nextCat === "telefon") {
+      const b = PHONE_BRANDS[0] ?? "Apple";
+      const models = PHONE_BRAND_MODELS[b] ?? ["Diğer"];
+      setFBrand(b);
+      setFModel(models[0] ?? "");
+    } else {
+      setFBrand("");
+      setFModel("");
+    }
+  }
+
+  function handleFormBrandChange(nextBrand: string) {
+    setFBrand(nextBrand);
+    const models = PHONE_BRAND_MODELS[nextBrand] ?? ["Diğer"];
+    setFModel(models[0] ?? "");
+  }
 
   useEffect(() => {
     try {
@@ -348,8 +375,13 @@ export default function HomePage() {
   }
 
   function clearDraft() {
-    setFBrand("");
-    setFModel("");
+    if (fCat === "telefon") {
+      setFBrand(defaultBrand);
+      setFModel(defaultModel);
+    } else {
+      setFBrand("");
+      setFModel("");
+    }
     setFPrice("");
     setFBattery("");
     setFPhone("");
@@ -887,28 +919,62 @@ export default function HomePage() {
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className="border rounded-lg px-3 py-2">
+                <select
+                  value={fCat}
+                  onChange={(e) => handleFormCategoryChange(e.target.value as Category)}
+                  className="border rounded-lg px-3 py-2"
+                >
                   <option value="telefon">Telefon</option>
                   <option value="aksesuar">Aksesuar</option>
                   <option value="tamir">Tamir / Servis</option>
                 </select>
-                <input
-                  required
-                  value={fBrand}
-                  onChange={(e) => setFBrand(e.target.value)}
-                  placeholder={fCat === "tamir" ? "Hizmet Türü (ör: Ekran Tamiri)" : "Marka (ör: Apple, Samsung)"}
-                  className="border rounded-lg px-3 py-2"
-                />
+                {fCat === "telefon" ? (
+                  <select
+                    required
+                    value={fBrand || PHONE_BRANDS[0]}
+                    onChange={(e) => handleFormBrandChange(e.target.value)}
+                    className="border rounded-lg px-3 py-2"
+                  >
+                    {PHONE_BRANDS.map((brandName) => (
+                      <option key={brandName} value={brandName}>
+                        {brandName}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    required
+                    value={fBrand}
+                    onChange={(e) => setFBrand(e.target.value)}
+                    placeholder={fCat === "tamir" ? "Hizmet Türü (ör: Ekran Tamiri)" : "Marka (ör: Apple, Spigen)"}
+                    className="border rounded-lg px-3 py-2"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <input
-                  required
-                  value={fModel}
-                  onChange={(e) => setFModel(e.target.value)}
-                  placeholder={fCat === "tamir" ? "Cihaz / Kısa Başlık" : "Model / Kısa Başlık"}
-                  className="border rounded-lg px-3 py-2"
-                />
+                {fCat === "telefon" ? (
+                  <select
+                    required
+                    value={fModel || availablePhoneModels[0]}
+                    onChange={(e) => setFModel(e.target.value)}
+                    className="border rounded-lg px-3 py-2"
+                  >
+                    {availablePhoneModels.map((modelName) => (
+                      <option key={modelName} value={modelName}>
+                        {modelName}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    required
+                    value={fModel}
+                    onChange={(e) => setFModel(e.target.value)}
+                    placeholder={fCat === "tamir" ? "Cihaz / Kısa Başlık" : "Model / Kısa Başlık"}
+                    className="border rounded-lg px-3 py-2"
+                  />
+                )}
                 <input
                   required
                   type="number"
