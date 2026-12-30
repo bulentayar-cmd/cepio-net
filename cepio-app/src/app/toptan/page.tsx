@@ -154,6 +154,7 @@ export default function ToptanPage() {
       const { data, error } = await supabase
         .from("wholesale_listings")
         .select("*")
+        .eq("status", "approved")
         .order("id", { ascending: false });
 
       if (!error && Array.isArray(data) && data.length > 0) {
@@ -292,7 +293,7 @@ export default function ToptanPage() {
           city: wCity,
           district: wDistrict,
           description: wDesc.trim() || "Kurumsal bayi/dükkan çıkışı.",
-          status: "approved",
+          status: "pending",
         })
         .select("*")
         .single();
@@ -302,13 +303,11 @@ export default function ToptanPage() {
         return;
       }
 
-      if (data) {
-        setListings((prev) => [data as WholesaleListing, ...prev]);
-      }
+      // Yeni ilan yönetici onayına (pending) düştüğü için onaylanmadan vitrine eklenmez
       setWModel(wCat === "telefon" ? availablePhoneModels[0] ?? "" : "");
       setWPrice("");
       setWDesc("");
-      setBanner("Toptan ürününüz B2B vitrininde yayına alındı.");
+      setBanner("Toptan ilanınız yönetici onayına gönderildi. Yönetim panelinde onaylandığında vitrinde yayınlanacaktır.");
     } finally {
       setCreating(false);
     }
