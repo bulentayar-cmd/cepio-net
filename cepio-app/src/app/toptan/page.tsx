@@ -121,7 +121,8 @@ export default function ToptanPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [section, setSection] = useState<PageSection>("market");
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(0);
+  useEffect(() => { setNowMs(Date.now()); }, []);
 
   // Giriş
   const [loginEmail, setLoginEmail] = useState("");
