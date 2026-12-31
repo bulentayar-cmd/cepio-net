@@ -123,7 +123,7 @@ export default function AdminPage() {
                   </div>
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                                    <div className="flex gap-2">
                     <button onClick={() => review(item.id, "approved")} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 text-xs font-extrabold">Onayla</button>
                     <button onClick={() => review(item.id, "rejected")} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold">Reddet</button>
                   </div>
