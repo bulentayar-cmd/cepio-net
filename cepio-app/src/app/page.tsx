@@ -294,11 +294,11 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
     };
 
     const syncSession = async () => {
-      try {
+
           }, []);
 
   useEffect(() => {
-    try {
+
       localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
     } catch {}
   }, [listings]);
@@ -631,7 +631,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   }
 
   const pageTitles: Record<Category, string> = {
-    telefon: "{activeTab === "plus" ? "Plus Vitrin (Öne Çıkanlar)" : "Kategori Vitrini"}",
+    telefon: "Telefon Vitrini",
     aksesuar: "Aksesuar Vitrini",
     giyilebilir: "Giyilebilir Teknoloji Vitrini",
     tamir: "Tamir & Teknik Servis Vitrini",
