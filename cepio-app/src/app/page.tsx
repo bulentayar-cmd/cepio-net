@@ -34,6 +34,13 @@ interface Listing {
   created_at?: string;
 }
 
+interface DetailMessage {
+  id: string;
+  sender: string;
+  body: string;
+  created_at: string;
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   plus: "Plus Öne Çıkanlar",
   phone: "Telefon",
@@ -59,13 +66,12 @@ function normalizeCategory(raw?: string | null): Category | "lot" {
 export default function HomePage() {
   const router = useRouter();
 
-  // Oturum ve ilan state'leri (otomatik giriş kapalı)
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
 
-  // Sol panel perakende filtre state'leri
+  // Sol panel perakende filtreleri
   const [activeTab, setActiveTab] = useState<"all" | Category>("all");
   const [selectedBrandKey, setSelectedBrandKey] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -79,6 +85,12 @@ export default function HomePage() {
   // Modal ve form state'leri
   const [modal, setModal] = useState<ModalMode>(null);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
+  const [detailImageIdx, setDetailImageIdx] = useState(0);
+  const [messages, setMessages] = useState<DetailMessage[]>([]);
+  const [msgInput, setMsgInput] = useState("");
+  const [msgSending, setMsgSending] = useState(false);
+  const [msgFeedback, setMsgFeedback] = useState<string | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -92,6 +104,7 @@ export default function HomePage() {
   const [fBattery, setFBattery] = useState("");
   const [fStorage, setFStorage] = useState("");
   const [fCondition, setFCondition] = useState("İkinci El - Temiz");
+  const [fWarranty, setFWarranty] = useState("Yok");
   const [fCity, setFCity] = useState("İstanbul");
   const [fDistrict, setFDistrict] = useState("Kadıköy");
   const [fPhone, setFPhone] = useState("");
@@ -105,7 +118,7 @@ export default function HomePage() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
 
-  // Toptan (B2B) ayrı giriş ekranı state'leri
+  // Toptan (B2B) ayrı giriş ekranı
   const [b2bEmail, setB2bEmail] = useState("");
   const [b2bPassword, setB2bPassword] = useState("");
   const [b2bError, setB2bError] = useState<string | null>(null);
@@ -126,7 +139,6 @@ export default function HomePage() {
         return;
       }
 
-      // Ana sayfada sadece perakende ilanlar tutulur; toptan/lot kayıtlar elenir
       const retailOnly = ((data as Listing[]) ?? []).filter((item) => {
         const cat = normalizeCategory(item.category);
         return !item.is_wholesale && cat !== "lot";
@@ -156,6 +168,85 @@ export default function HomePage() {
       authListener.subscription.unsubscribe();
     };
   }, [fetchRetailListings]);
+
+  const openDetailModal = async (item: Listing) => {
+    setSelectedListing(item);
+    setDetailImageIdx(0);
+    setMsgFeedback(null);
+    setMsgInput("");
+    setModal("detail");
+
+    const { data, error } = await supabase
+      .from("listing_messages")
+      .select("id, sender_email, message, created_at")
+      .eq("listing_id", item.id)
+      .order("created_at", { ascending: true });
+
+    if (!error && data) {
+      setMessages(
+        data.map((m) => ({
+          id: String(m.id),
+          sender: m.sender_email || "Kullanıcı",
+          body: m.message,
+          created_at: m.created_at,
+        }))
+      );
+    } else {
+      setMessages([]);
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedListing) return;
+    const text = msgInput.trim();
+    if (!text) return;
+
+    setMsgSending(true);
+    setMsgFeedback(null);
+    try {
+      const senderLabel = currentUser?.email || "Misafir Alıcı";
+      const { data, error } = await supabase
+        .from("listing_messages")
+        .insert({
+          listing_id: selectedListing.id,
+          sender_id: currentUser?.id ?? null,
+          sender_email: senderLabel,
+          message: text,
+        })
+        .select("id, sender_email, message, created_at")
+        .single();
+
+      if (error) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `local-${Date.now()}`,
+            sender: senderLabel,
+            body: text,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+        setMsgFeedback(
+          "Mesaj ekrana eklendi (listing_messages tablosu henüz aktif değil)."
+        );
+      } else if (data) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: String(data.id),
+            sender: data.sender_email || senderLabel,
+            body: data.message,
+            created_at: data.created_at,
+          },
+        ]);
+        setMsgFeedback("Mesaj satıcıya iletildi.");
+      }
+      setMsgInput("");
+    } finally {
+      setMsgSending(false);
+    }
+  };
 
   const handleWholesaleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,6 +286,7 @@ export default function HomePage() {
     setFBattery("");
     setFStorage("");
     setFCondition("İkinci El - Temiz");
+    setFWarranty("Yok");
     setFCity("İstanbul");
     setFDistrict("Kadıköy");
     setFPhone("");
@@ -221,6 +313,7 @@ export default function HomePage() {
           fBattery: string;
           fStorage: string;
           fCondition: string;
+          fWarranty: string;
           fCity: string;
           fDistrict: string;
           fPhone: string;
@@ -235,6 +328,7 @@ export default function HomePage() {
         if (d.fBattery) setFBattery(d.fBattery);
         if (d.fStorage) setFStorage(d.fStorage);
         if (d.fCondition) setFCondition(d.fCondition);
+        if (d.fWarranty) setFWarranty(d.fWarranty);
         if (d.fCity) setFCity(d.fCity);
         if (d.fDistrict) setFDistrict(d.fDistrict);
         if (d.fPhone) setFPhone(d.fPhone);
@@ -260,6 +354,7 @@ export default function HomePage() {
           fBattery,
           fStorage,
           fCondition,
+          fWarranty,
           fCity,
           fDistrict,
           fPhone,
@@ -295,7 +390,9 @@ export default function HomePage() {
           setFormError(upErr.message || "Fotoğraf yüklenemedi.");
           continue;
         }
-        const { data: pub } = supabase.storage.from("listings").getPublicUrl(safeName);
+        const { data: pub } = supabase.storage
+          .from("listings")
+          .getPublicUrl(safeName);
         if (pub?.publicUrl) uploaded.push(pub.publicUrl);
       }
       if (uploaded.length > 0) {
@@ -344,6 +441,7 @@ export default function HomePage() {
         battery_health: fBattery ? Number(fBattery) : null,
         storage: fStorage.trim() || null,
         condition: fCondition,
+        warranty: fWarranty,
         city: fCity.trim() || "İstanbul",
         district: fDistrict.trim() || "Kadıköy",
         phone: fPhone.trim() || null,
@@ -421,7 +519,11 @@ export default function HomePage() {
       const key = (item.brand || "Diğer").trim();
       map.set(key, (map.get(key) ?? 0) + 1);
     }
-    return Array.from(map.entries()).map(([key, count]) => ({ key, label: key, count }));
+    return Array.from(map.entries()).map(([key, count]) => ({
+      key,
+      label: key,
+      count,
+    }));
   }, [listings]);
 
   const filteredListings = useMemo(() => {
@@ -434,15 +536,27 @@ export default function HomePage() {
       if (cat === "lot" || item.is_wholesale) return false;
 
       if (activeTab === "plus" && !item.is_featured) return false;
-      if (activeTab !== "all" && activeTab !== "plus" && cat !== activeTab) return false;
-      if (onlyZeroCondition && item.condition !== "Sıfır / Kapalı Kutu") return false;
-      if (selectedBrandKey !== "all" && (item.brand || "").toLowerCase() !== selectedBrandKey.toLowerCase()) {
+      if (activeTab !== "all" && activeTab !== "plus" && cat !== activeTab)
+        return false;
+      if (onlyZeroCondition && item.condition !== "Sıfır / Kapalı Kutu")
+        return false;
+      if (
+        selectedBrandKey !== "all" &&
+        (item.brand || "").toLowerCase() !== selectedBrandKey.toLowerCase()
+      ) {
         return false;
       }
-      if (city && !(item.city || "").toLowerCase().includes(city.toLowerCase())) return false;
-      if (district && !(item.district || "").toLowerCase().includes(district.toLowerCase())) return false;
-      if (minP !== null && Number.isFinite(minP) && item.price < minP) return false;
-      if (maxP !== null && Number.isFinite(maxP) && item.price > maxP) return false;
+      if (city && !(item.city || "").toLowerCase().includes(city.toLowerCase()))
+        return false;
+      if (
+        district &&
+        !(item.district || "").toLowerCase().includes(district.toLowerCase())
+      )
+        return false;
+      if (minP !== null && Number.isFinite(minP) && item.price < minP)
+        return false;
+      if (maxP !== null && Number.isFinite(maxP) && item.price > maxP)
+        return false;
 
       if (q) {
         const hay = `${item.title} ${item.brand} ${item.model} ${item.city} ${item.district} ${item.description}`.toLowerCase();
@@ -456,11 +570,21 @@ export default function HomePage() {
       if (sort === "price_desc") return b.price - a.price;
       return Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured));
     });
-  }, [listings, activeTab, onlyZeroCondition, selectedBrandKey, city, district, minPrice, maxPrice, search, sort]);
+  }, [
+    listings,
+    activeTab,
+    onlyZeroCondition,
+    selectedBrandKey,
+    city,
+    district,
+    minPrice,
+    maxPrice,
+    search,
+    sort,
+  ]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070514] text-slate-100">
-      {/* Üst Bar */}
       <header className="sticky top-0 z-30 border-b border-violet-500/20 bg-[#0b071d]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -523,7 +647,6 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
-        {/* Sabit Reklam Bannerı (her sayfada görünür) */}
         <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#1c103b] via-[#27134e] to-[#170d2e] px-5 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
@@ -544,9 +667,7 @@ export default function HomePage() {
           </a>
         </section>
 
-        {/* Sol Filtre Paneli + Sağ Perakende İlan Alanı */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
-          {/* Sol Panel: Perakende Filtreleri */}
           <aside className="h-fit rounded-2xl border border-violet-500/25 bg-[#120c26] p-4 lg:sticky lg:top-20">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold text-white">Filtreler</h2>
@@ -635,7 +756,9 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Fiyat Aralığı (TL)</label>
+                <label className="mb-1 block text-xs text-slate-300">
+                  Fiyat Aralığı (TL)
+                </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="number"
@@ -679,7 +802,6 @@ export default function HomePage() {
             </div>
           </aside>
 
-          {/* Sağ Alan: Perakende İlanlar */}
           <div>
             <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
               <span>Perakende Satış İlanları</span>
@@ -703,7 +825,9 @@ export default function HomePage() {
               </div>
             ) : filteredListings.length === 0 ? (
               <div className="rounded-2xl border border-violet-500/25 bg-[#130e2a] p-10 text-center">
-                <p className="text-slate-300">Seçili filtrelere uygun perakende ilan bulunamadı.</p>
+                <p className="text-slate-300">
+                  Seçili filtrelere uygun perakende ilan bulunamadı.
+                </p>
                 <button
                   type="button"
                   onClick={clearFilters}
@@ -721,10 +845,7 @@ export default function HomePage() {
                   return (
                     <article
                       key={item.id}
-                      onClick={() => {
-                        setSelectedListing(item);
-                        setModal("detail");
-                      }}
+                      onClick={() => void openDetailModal(item)}
                       className="group cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] transition hover:border-violet-400/70"
                     >
                       <div className="relative aspect-[16/10] w-full bg-[#090517]">
@@ -782,7 +903,215 @@ export default function HomePage() {
         </div>
       </main>
 
-      {/* Toptan (B2B) Kullanıcı Adı & Şifre Giriş Ekranı */}
+      {/* İncele Detay Modalı (Galeri + Özellikler + Satıcı + Mesaj Kutusu) */}
+      {modal === "detail" && selectedListing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-violet-300">
+                  <span>
+                    {CATEGORY_LABELS[selectedListing.category] ??
+                      selectedListing.category}
+                  </span>
+                  <span>•</span>
+                  <span>
+                    {selectedListing.city} / {selectedListing.district}
+                  </span>
+                  {selectedListing.is_featured && (
+                    <span className="rounded bg-violet-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                      Plus
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-1 text-xl font-bold text-white">
+                  {selectedListing.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10"
+              >
+                Kapat
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div>
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-violet-500/25 bg-[#090517]">
+                  {selectedListing.images?.[detailImageIdx] ? (
+                    <img
+                      src={selectedListing.images[detailImageIdx]}
+                      alt={selectedListing.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                      Görsel yok
+                    </div>
+                  )}
+                </div>
+                {selectedListing.images && selectedListing.images.length > 1 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto">
+                    {selectedListing.images.map((img, idx) => (
+                      <button
+                        key={`${img}-${idx}`}
+                        type="button"
+                        onClick={() => setDetailImageIdx(idx)}
+                        className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${
+                          detailImageIdx === idx
+                            ? "border-amber-400"
+                            : "border-white/15 opacity-70"
+                        }`}
+                      >
+                        <img
+                          src={img}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-4">
+                <div className="rounded-xl border border-violet-500/25 bg-[#0b071c] p-4">
+                  <p className="text-2xl font-extrabold text-amber-300">
+                    {Number(selectedListing.price).toLocaleString("tr-TR")} TL
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <dt className="text-slate-400">Marka / Model</dt>
+                      <dd className="font-semibold text-white">
+                        {selectedListing.brand} {selectedListing.model}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">Durum</dt>
+                      <dd className="font-semibold text-white">
+                        {selectedListing.condition || "Belirtilmemiş"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">Pil Sağlığı</dt>
+                      <dd className="font-semibold text-white">
+                        {selectedListing.battery_health
+                          ? `%${selectedListing.battery_health}`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">Hafıza / Takas</dt>
+                      <dd className="font-semibold text-white">
+                        {selectedListing.storage || "—"} •{" "}
+                        {selectedListing.swap_allowed ? "Takas Var" : "Takas Yok"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">Garanti</dt>
+                      <dd className="font-semibold text-white">
+                        {selectedListing.warranty || "Belirtilmemiş"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="rounded-xl border border-violet-500/25 bg-[#0b071c] p-4 text-xs">
+                  <p className="font-bold text-violet-200">Satıcı Bilgisi</p>
+                  <p className="mt-1 text-slate-300">
+                    Konum: {selectedListing.city} / {selectedListing.district}
+                  </p>
+                  <p className="mt-1 text-slate-300">
+                    İlan Sahibi:{" "}
+                    {selectedListing.user_id
+                      ? `Onaylı Üye (${selectedListing.user_id.slice(0, 8)})`
+                      : "CEPIO Satıcı"}
+                  </p>
+                  {selectedListing.phone && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a
+                        href={`tel:${selectedListing.phone}`}
+                        className="rounded-lg bg-violet-600 px-3 py-1.5 font-semibold text-white hover:bg-violet-500"
+                      >
+                        Ara: {selectedListing.phone}
+                      </a>
+                      <a
+                        href={`https://wa.me/${selectedListing.phone.replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 font-semibold text-emerald-200"
+                      >
+                        WhatsApp
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-white/10 bg-[#0b071c] p-4">
+              <p className="text-xs font-bold text-violet-200">İlan Açıklaması</p>
+              <p className="mt-1.5 whitespace-pre-line text-sm text-slate-200">
+                {selectedListing.description || "Açıklama girilmemiş."}
+              </p>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-violet-500/30 bg-[#0b071c] p-4">
+              <p className="text-xs font-bold text-amber-300">
+                Satıcıya Mesaj Gönder
+              </p>
+              {msgFeedback && (
+                <p className="mt-2 text-xs text-emerald-300">{msgFeedback}</p>
+              )}
+              <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
+                {messages.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Henüz mesaj yok. Fiyat, takas veya teslimat için ilk mesajı
+                    yazabilirsin.
+                  </p>
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-lg border border-white/10 bg-[#130d29] p-2.5 text-xs"
+                    >
+                      <div className="flex justify-between text-slate-400">
+                        <span className="font-semibold text-violet-200">
+                          {m.sender}
+                        </span>
+                        <span>
+                          {new Date(m.created_at).toLocaleTimeString("tr-TR")}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-100">{m.body}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+              <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  value={msgInput}
+                  onChange={(e) => setMsgInput(e.target.value)}
+                  placeholder="Satıcıya mesaj yazın..."
+                  className="flex-1 rounded-xl border border-violet-500/35 bg-[#130d29] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={msgSending}
+                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {msgSending ? "Gönderiliyor..." : "Gönder"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toptan (B2B) Giriş Modalı */}
       {modal === "wholesale_login" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-[#130d29] p-6 text-white shadow-2xl">
@@ -799,7 +1128,8 @@ export default function HomePage() {
               </button>
             </div>
             <p className="mb-4 text-xs text-slate-300">
-              Sadece onaylı bayi, mağaza ve toptancı hesapları giriş yaparak toptan sayfasına geçebilir.
+              Sadece onaylı bayi, mağaza ve toptancı hesapları giriş yaparak
+              toptan sayfasına geçebilir.
             </p>
 
             {b2bError && (
@@ -837,36 +1167,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Perakende İlan Detay Modalı */}
-      {modal === "detail" && selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold">{selectedListing.title}</h2>
-                <p className="text-xs text-slate-400">
-                  {selectedListing.city} / {selectedListing.district}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs"
-              >
-                Kapat
-              </button>
-            </div>
-            <p className="mt-4 text-2xl font-extrabold text-amber-300">
-              {Number(selectedListing.price).toLocaleString("tr-TR")} TL
-            </p>
-            <p className="mt-3 whitespace-pre-line text-sm text-slate-200">
-              {selectedListing.description}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Yeni Perakende İlan Modalı (KVKK + Plus + Taslak) */}
+      {/* Yeni Perakende İlan Modalı */}
       {modal === "create" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <form
@@ -970,10 +1271,18 @@ export default function HomePage() {
 
               <input
                 type="text"
+                value={fWarranty}
+                onChange={(e) => setFWarranty(e.target.value)}
+                placeholder="Garanti (örn. 12 Ay)"
+                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              />
+
+              <input
+                type="text"
                 value={fPhone}
                 onChange={(e) => setFPhone(e.target.value)}
                 placeholder="İletişim Telefon"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm sm:col-span-2"
               />
             </div>
 
