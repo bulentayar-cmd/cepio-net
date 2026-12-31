@@ -120,6 +120,7 @@ export default function HomePage() {
   const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
 
   const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
+  const [onlyZeroCondition, setOnlyZeroCondition] = useState(false);
   const [conditionFilter, setConditionFilter] = useState<ConditionFilter>("all");
   const [activeTab, setActiveTab] = useState<Category>("telefon");
   const [selectedBrandKey, setSelectedBrandKey] = useState("");
@@ -399,6 +400,7 @@ export default function HomePage() {
     const maxP = Number(maxPrice || Infinity);
 
     const list = approvedInTab.filter((l) => {
+      if (onlyZeroCondition && String((item as any).condition || '').toLowerCase() !== 'sıfır') return false;
       if (selectedBrandKey && normalizeBrandKey(l.brand) !== selectedBrandKey) return false;
       if (city && l.city !== city) return false;
       if (district && l.district !== district) return false;
@@ -781,6 +783,17 @@ export default function HomePage() {
               <option value="priceDesc">Fiyat: Yüksekten Düşüğe</option>
             </select>
           </div>
+            <div className="mt-3 pt-3 border-t border-slate-200">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={onlyZeroCondition}
+                  onChange={(e) => setOnlyZeroCondition(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                Sıfır Ürün
+              </label>
+            </div>
 
           <div>
             <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Markalar</div>
