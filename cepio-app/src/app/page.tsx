@@ -118,6 +118,7 @@ function isZeroConditionItem(item: { condition?: string; desc?: string }): boole
 export default function HomePage() {
   
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
+  const [activeTab, setActiveTab] = useState<"plus" | "category">("plus");
   const isPlusListing = (it: any) => Boolean(it?.featured || it?.featured_request || it?.is_plus || it?.plus);
 const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
@@ -294,13 +295,18 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
     };
 
     const syncSession = async () => {
-
-
+      try {
+        const { data } = await     return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
-
+    try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
-  }, []);
+    } catch {}
+  }, [listings]);
 
   useEffect(() => {
     if (modal !== "ilan") return;
@@ -367,7 +373,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
       }
       map[key].count += 1;
     }
-    return Object.values(map).sort((a, b) => a.label.localeCompare(b.label, "tr-TR"));
+    return Object.values(map)(a, b) => Number(isPlusListing(b)) - Number(isPlusListing(a)) => a.label.localeCompare(b.label, "tr-TR"));
   }, [approvedInTab]);
 
   const filtered = useMemo(() => {
@@ -376,7 +382,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
     const maxP = Number(maxPrice || Infinity);
 
     const list = approvedInTab.filter((l) => {
-      if (onlyZeroCondition && String((l as any).condition || '').toLowerCase() !== 'sıfır') return false;
+      if (onlyZeroCondition && String((item as any).condition || '').toLowerCase() !== 'sıfır') return false;
       if (selectedBrandKey && normalizeBrandKey(l.brand) !== selectedBrandKey) return false;
       if (city && l.city !== city) return false;
       if (district && l.district !== district) return false;
@@ -630,7 +636,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   }
 
   const pageTitles: Record<Category, string> = {
-    telefon: "Telefon Vitrini",
+    telefon: "{activeTab === "plus" ? "Plus Vitrin (Öne Çıkanlar)" : "Kategori Vitrini"}",
     aksesuar: "Aksesuar Vitrini",
     giyilebilir: "Giyilebilir Teknoloji Vitrini",
     tamir: "Tamir & Teknik Servis Vitrini",
@@ -1276,7 +1282,4 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
       )}
     </div>
   );
-}
-}
-);
 }
