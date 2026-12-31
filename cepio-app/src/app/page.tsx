@@ -295,7 +295,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
 
     const syncSession = async () => {
 
-          }, []);
+
 
   useEffect(() => {
 
@@ -1276,3 +1276,4 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
       )}
     </div>
   );
+}
