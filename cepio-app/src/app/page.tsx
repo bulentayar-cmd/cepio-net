@@ -116,7 +116,11 @@ function isZeroConditionItem(item: { condition?: string; desc?: string }): boole
 }
 
 export default function HomePage() {
-  const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
+  
+  const [kvkkAccepted, setKvkkAccepted] = useState(false);
+  const [activeTab, setActiveTab] = useState<"plus" | "category">("plus");
+  const isPlusListing = (it: any) => Boolean(it?.featured || it?.featured_request || it?.is_plus || it?.plus);
+const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
 
   const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
@@ -292,29 +296,7 @@ export default function HomePage() {
 
     const syncSession = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        const sessionUser = data.session?.user;
-        if (active && sessionUser) {
-          await checkUserAndWholesale(sessionUser.id, sessionUser.email ?? undefined);
-        } else if (active) {
-          setCanAccessWholesale(false);
-        }
-      } catch {}
-    };
-    syncSession();
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      const sessionUser = session?.user;
-      if (sessionUser) {
-        checkUserAndWholesale(sessionUser.id, sessionUser.email ?? undefined);
-        setModal((prev) => (prev === "auth" ? null : prev));
-      } else {
-        setCanAccessWholesale(false);
-      }
-    });
-
-    return () => {
+        const { data } = await     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
@@ -391,7 +373,7 @@ export default function HomePage() {
       }
       map[key].count += 1;
     }
-    return Object.values(map).sort((a, b) => a.label.localeCompare(b.label, "tr-TR"));
+    return Object.values(map)(a, b) => Number(isPlusListing(b)) - Number(isPlusListing(a)) => a.label.localeCompare(b.label, "tr-TR"));
   }, [approvedInTab]);
 
   const filtered = useMemo(() => {
@@ -654,7 +636,7 @@ export default function HomePage() {
   }
 
   const pageTitles: Record<Category, string> = {
-    telefon: "Telefon Vitrini",
+    telefon: "{activeTab === "plus" ? "Plus Vitrin (Öne Çıkanlar)" : "Kategori Vitrini"}",
     aksesuar: "Aksesuar Vitrini",
     giyilebilir: "Giyilebilir Teknoloji Vitrini",
     tamir: "Tamir & Teknik Servis Vitrini",
