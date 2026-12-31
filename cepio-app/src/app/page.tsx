@@ -104,11 +104,23 @@ async function compressImage(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.82);
 }
 
+
+type ConditionFilter = "all" | "new" | "used";
+
+function isZeroConditionItem(item: { condition?: string; desc?: string }): boolean {
+  const c = (item.condition ?? "").toLowerCase();
+  if (c.includes("sıfır") || c.includes("sifir") || c.includes("zero") || c.includes("new")) {
+    return true;
+  }
+  return false;
+}
+
 export default function HomePage() {
   const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
 
   const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
+  const [conditionFilter, setConditionFilter] = useState<ConditionFilter>("all");
   const [activeTab, setActiveTab] = useState<Category>("telefon");
   const [selectedBrandKey, setSelectedBrandKey] = useState("");
   const [search, setSearch] = useState("");

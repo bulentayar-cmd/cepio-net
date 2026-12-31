@@ -18,6 +18,7 @@ interface WholesaleListing {
   district: string;
   description: string;
   status: "pending" | "approved" | "rejected";
+  image_urls?: string[];
   created_at?: string;
 }
 
@@ -288,7 +289,33 @@ export default function AdminPage() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {item.status !== "approved" && (
+                      
+                {Array.isArray(item.image_urls) && item.image_urls.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {item.image_urls.map((url, idx) => (
+                      <a
+                        key={`${item.id}-img-${idx}`}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group relative block h-20 w-28 overflow-hidden rounded-lg border border-slate-700 bg-slate-950"
+                      >
+                        <img
+                          src={url}
+                          alt={`${item.brand} ${item.model} ${idx + 1}`}
+                          className="h-full w-full object-cover transition group-hover:scale-105"
+                          loading="lazy"
+                        />
+                        {idx === 0 && (
+                          <span className="absolute left-1 top-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] text-slate-200">
+                            Kapak
+                          </span>
+                        )}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              {item.status !== "approved" && (
                         <button
                           type="button"
                           disabled={busyId === item.id}
