@@ -619,8 +619,8 @@ export default function HomePage() {
       setModal(null);
       alert(
         fFeatured
-          ? "İlanınız Supabase onay kuyruğuna kaydedildi. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
-          : "İlanınız Supabase onay kuyruğuna kaydedildi."
+          ? "CEPİO ONAY SÜRECİ BAŞLADI. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
+          : "CEPİO ONAY SÜRECİ BAŞLADI."
       );
     } catch {
       setFormError("Sunucuya bağlanırken bir hata oluştu. Lütfen tekrar deneyin.");
@@ -1248,7 +1248,7 @@ export default function HomePage() {
                 disabled={photoBusy || submitting}
                 className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white font-bold"
               >
-                {photoBusy ? "Görseller Hazırlanıyor..." : submitting ? "Supabase'e Kaydediliyor..." : "Onay Kuyruğuna Gönder"}
+                {photoBusy ? "Görseller Hazırlanıyor..." : submitting ? "İlanınız Gönderiliyor..." : "Onay Kuyruğuna Gönder"}
               </button>
             </form>
           </div>
