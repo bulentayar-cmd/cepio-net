@@ -17,11 +17,11 @@ interface Listing {
   price: number;
   city: string;
   district: string;
-  seller: string;
+  seller?: string;
   featured: boolean;
   status: Status;
   color: string;
-  desc: string;
+  desc?: string;
   images?: string[];
   storage?: string;
   battery?: string;
