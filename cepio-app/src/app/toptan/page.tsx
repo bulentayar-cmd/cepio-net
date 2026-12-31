@@ -4,10 +4,18 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import SupplierPrefsModal from "@/components/SupplierPrefsModal";
 
+type PageSection = "market" | "urgent";
 type WholesaleCategory = "all" | "lot" | "accessory" | "wearable" | "repair";
-type SortKey = "newest" | "price_asc" | "price_desc";
-type ModalMode = "create_lot" | "create_buy_request" | "inquiry" | "detail" | null;
+type ModalMode =
+  | "create_lot"
+  | "create_buy_request"
+  | "create_urgent"
+  | "offer_urgent"
+  | "urgent_thread"
+  | "detail"
+  | null;
 
 interface WholesaleListing {
   id: string;
@@ -22,33 +30,70 @@ interface WholesaleListing {
   phone?: string | null;
   images?: string[] | null;
   is_wholesale?: boolean | null;
-  is_featured?: boolean | null;
   min_order_qty?: number | null;
   stock_qty?: number | null;
   has_invoice?: boolean | null;
   trade_type?: "sell" | "buy" | null;
-  status?: string | null;
   user_id?: string | null;
   created_at?: string;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  all: "Tümü",
-  lot: "Telefon Lot",
-  phone: "Telefon Lot",
-  telefon: "Telefon Lot",
-  accessory: "Aksesuar Koli",
-  aksesuar: "Aksesuar Koli",
-  wearable: "Giyilebilir",
-  repair: "Servis Parça",
-};
+interface UrgentRequest {
+  id: string;
+  requester_id: string;
+  requester_label: string;
+  category: string;
+  brand: string;
+  model: string;
+  qty: number;
+  target_price: number;
+  city: string;
+  district: string;
+  note: string;
+  status: "open" | "matched" | "expired";
+  accepted_offer_id?: string | null;
+  expires_at: string;
+  created_at: string;
+}
 
-function normalizeWholesaleCategory(raw?: string | null): WholesaleCategory {
-  const v = (raw || "").toLowerCase().trim();
-  if (v === "accessory" || v === "aksesuar") return "accessory";
-  if (v === "wearable" || v === "giyilebilir") return "wearable";
-  if (v === "repair" || v === "servis") return "repair";
-  return "lot";
+interface UrgentOffer {
+  id: string;
+  request_id: string;
+  supplier_id: string;
+  supplier_company: string;
+  supplier_phone: string;
+  supplier_city: string;
+  unit_price: number;
+  available_qty: number;
+  delivery_note: string;
+  status: "pending" | "accepted" | "rejected";
+  created_at: string;
+}
+
+interface UrgentMessage {
+  id: string;
+  request_id: string;
+  sender_id: string;
+  sender_label: string;
+  body: string;
+  created_at: string;
+}
+
+interface SupplierPref {
+  user_id: string;
+  categories: string[];
+  brands: string[];
+  notify_urgent: boolean;
+}
+
+function formatRemaining(expiresAt: string, nowMs: number): string {
+  const diff = new Date(expiresAt).getTime() - nowMs;
+  if (diff <= 0) return "Süre doldu";
+  const mins = Math.floor(diff / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export default function ToptanPage() {
@@ -56,115 +101,134 @@ export default function ToptanPage() {
 
   const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [listings, setListings] = useState<WholesaleListing[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [pageError, setPageError] = useState<string | null>(null);
+  const [section, setSection] = useState<PageSection>("market");
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Giriş formu (oturum yoksa gösterilir)
+  // Giriş
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
 
-  // Filtreler
-  const [activeTab, setActiveTab] = useState<WholesaleCategory>("all");
-  const [tradeFilter, setTradeFilter] = useState<"all" | "sell" | "buy">("all");
-  const [search, setSearch] = useState("");
-  const [city, setCity] = useState("");
-  const [sort, setSort] = useState<SortKey>("newest");
+  // Veriler
+  const [listings, setListings] = useState<WholesaleListing[]>([]);
+  const [urgentRequests, setUrgentRequests] = useState<UrgentRequest[]>([]);
+  const [urgentOffers, setUrgentOffers] = useState<UrgentOffer[]>([]);
+  const [urgentMessages, setUrgentMessages] = useState<UrgentMessage[]>([]);
+  const [myPref, setMyPref] = useState<SupplierPref | null>(null);
+  const [onlyMatchedUrgent, setOnlyMatchedUrgent] = useState(true);
 
-  // Modal ve form state'leri
+  // Filtreler & Modallar
+  const [activeTab, setActiveTab] = useState<WholesaleCategory>("all");
+  const [search, setSearch] = useState("");
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [modal, setModal] = useState<ModalMode>(null);
   const [selectedListing, setSelectedListing] = useState<WholesaleListing | null>(null);
+  const [selectedUrgent, setSelectedUrgent] = useState<UrgentRequest | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Satış / Alış ilanı ortak formu
+  // Satış / Alış formu
   const [fCat, setFCat] = useState<Exclude<WholesaleCategory, "all">>("lot");
   const [fBrand, setFBrand] = useState("");
   const [fModel, setFModel] = useState("");
   const [fPrice, setFPrice] = useState("");
-  const [fMinOrderQty, setFMinOrderQty] = useState("5");
+  const [fMinQty, setFMinQty] = useState("5");
   const [fStockQty, setFStockQty] = useState("20");
   const [fHasInvoice, setFHasInvoice] = useState(true);
   const [fCity, setFCity] = useState("İstanbul");
   const [fDistrict, setFDistrict] = useState("Kadıköy");
-  const [fPhone, setFPhone] = useState("");
   const [fDesc, setFDesc] = useState("");
-  const [fImages, setFImages] = useState<string[]>([]);
 
-  // Kart üzerinden hızlı talep formu
-  const [inquiryQty, setInquiryQty] = useState("5");
-  const [inquiryNote, setInquiryNote] = useState("");
-  const [inquirySent, setInquirySent] = useState(false);
+  // Acil Talep formu
+  const [uCat, setUCat] = useState("lot");
+  const [uBrand, setUBrand] = useState("Apple");
+  const [uModel, setUModel] = useState("");
+  const [uQty, setUQty] = useState("3");
+  const [uTargetPrice, setUTargetPrice] = useState("");
+  const [uCity, setUCity] = useState("İstanbul");
+  const [uDistrict, setUDistrict] = useState("Kadıköy");
+  const [uNote, setUNote] = useState("");
 
-  const fetchWholesaleListings = useCallback(async () => {
-    setLoading(true);
-    setPageError(null);
-    try {
-      const { data, error } = await supabase
-        .from("listings")
-        .select("*")
-        .order("created_at", { ascending: false });
+  // Maskeli Teklif formu
+  const [oCompany, setOCompany] = useState("");
+  const [oPhone, setOPhone] = useState("");
+  const [oCity, setOCity] = useState("İstanbul");
+  const [oPrice, setOPrice] = useState("");
+  const [oQty, setOQty] = useState("3");
+  const [oNote, setONote] = useState("");
 
-      if (error) {
-        setPageError(error.message || "Toptan ilanlar yüklenemedi.");
-        setListings([]);
-        return;
-      }
+  // Onay sonrası mesajlaşma
+  const [msgText, setMsgText] = useState("");
 
-      const wholesaleOnly = ((data as WholesaleListing[]) ?? []).filter(
-        (item) => Boolean(item.is_wholesale) || item.category === "lot"
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const loadAll = useCallback(async (uid: string) => {
+    const [lRes, rRes, oRes, pRes] = await Promise.all([
+      supabase.from("listings").select("*").order("created_at", { ascending: false }),
+      supabase.from("urgent_requests").select("*").order("created_at", { ascending: false }),
+      supabase.from("urgent_offers").select("*").order("created_at", { ascending: true }),
+      supabase.from("supplier_preferences").select("*").eq("user_id", uid).maybeSingle(),
+    ]);
+
+    if (!lRes.error && lRes.data) {
+      setListings(
+        (lRes.data as WholesaleListing[]).filter(
+          (i) => Boolean(i.is_wholesale) || i.category === "lot"
+        )
       );
-      setListings(wholesaleOnly);
-    } catch {
-      setPageError("Sunucuya bağlanırken beklenmeyen bir hata oluştu.");
-      setListings([]);
-    } finally {
-      setLoading(false);
+    }
+    if (!rRes.error && rRes.data) {
+      const now = Date.now();
+      const rows = (rRes.data as UrgentRequest[]).map((r) =>
+        r.status === "open" && new Date(r.expires_at).getTime() <= now
+          ? { ...r, status: "expired" as const }
+          : r
+      );
+      setUrgentRequests(rows.filter((r) => r.status !== "expired"));
+    }
+    if (!oRes.error && oRes.data) {
+      setUrgentOffers(oRes.data as UrgentOffer[]);
+    }
+    if (!pRes.error && pRes.data) {
+      setMyPref(pRes.data as SupplierPref);
     }
   }, []);
 
   useEffect(() => {
     let active = true;
-
-    const init = async () => {
+    (async () => {
       const { data } = await supabase.auth.getSession();
       if (!active) return;
-      const user = data.session?.user ?? null;
-      setCurrentUser(user);
+      const u = data.session?.user ?? null;
+      setCurrentUser(u);
       setAuthChecked(true);
-      if (user) {
-        void fetchWholesaleListings();
-      } else {
-        setLoading(false);
-      }
-    };
-    void init();
+      if (u) void loadAll(u.id);
+    })();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (!active) return;
-        const user = session?.user ?? null;
-        setCurrentUser(user);
-        setAuthChecked(true);
-        if (user) {
-          void fetchWholesaleListings();
-        } else {
-          setListings([]);
-        }
-      }
-    );
-
+    const { data: listener } = supabase.auth.onAuthStateChange((_ev, session) => {
+      if (!active) return;
+      const u = session?.user ?? null;
+      setCurrentUser(u);
+      setAuthChecked(true);
+      if (u) void loadAll(u.id);
+    });
     return () => {
       active = false;
-      authListener.subscription.unsubscribe();
+      listener.subscription.unsubscribe();
     };
-  }, [fetchWholesaleListings]);
+  }, [loadAll]);
 
-  const handleLoginSubmit = async (e: React.FormEvent) => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
     setLoginBusy(true);
@@ -173,165 +237,219 @@ export default function ToptanPage() {
         email: loginEmail.trim(),
         password: loginPassword,
       });
-      if (error) {
-        setLoginError(error.message || "E-posta veya şifre hatalı.");
-        return;
-      }
-      setLoginPassword("");
+      if (error) setLoginError(error.message || "Giriş başarısız.");
     } finally {
       setLoginBusy(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.push("/");
-  };
-
-  const resetLotForm = () => {
-    setFCat("lot");
-    setFBrand("");
-    setFModel("");
-    setFPrice("");
-    setFMinOrderQty("5");
-    setFStockQty("20");
-    setFHasInvoice(true);
-    setFCity("İstanbul");
-    setFDistrict("Kadıköy");
-    setFPhone("");
-    setFDesc("");
-    setFImages([]);
-    setFormError(null);
-  };
-
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setFormError(null);
-    setPhotoBusy(true);
-    try {
-      const uploaded: string[] = [];
-      for (const file of Array.from(files)) {
-        if (!file.type.startsWith("image/")) {
-          setFormError("Lütfen yalnızca görsel dosyası seçin.");
-          continue;
-        }
-        const safeName = `b2b-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const { error: upErr } = await supabase.storage
-          .from("listings")
-          .upload(safeName, file, { upsert: false });
-        if (upErr) {
-          setFormError(upErr.message || "Görsel yüklenemedi.");
-          continue;
-        }
-        const { data: pub } = supabase.storage.from("listings").getPublicUrl(safeName);
-        if (pub?.publicUrl) uploaded.push(pub.publicUrl);
-      }
-      if (uploaded.length > 0) {
-        setFImages((prev) => [...prev, ...uploaded].slice(0, 6));
-      }
-    } finally {
-      setPhotoBusy(false);
-      e.target.value = "";
-    }
-  };
-
-  const handlePublish = async (e: React.FormEvent, mode: "sell" | "buy") => {
+  const handleCreateMarket = async (e: React.FormEvent, mode: "sell" | "buy") => {
     e.preventDefault();
+    if (!currentUser) return;
     setFormError(null);
-    if (!currentUser) {
-      setFormError("İşlem için giriş yapmanız gerekir.");
-      return;
-    }
-    if (!fBrand.trim() || !fModel.trim()) {
-      setFormError("Marka ve model alanları zorunludur.");
-      return;
-    }
-    const numericPrice = Number(fPrice);
-    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      setFormError(mode === "sell" ? "Geçerli bir birim fiyat girin." : "Geçerli bir hedef fiyat girin.");
-      return;
-    }
-    if (fDesc.trim().length < 5) {
-      setFormError("Lütfen kısa bir açıklama girin.");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const prefix = mode === "buy" ? "[ALIŞ TALEBİ] " : "";
-      const payload = {
-        title: `${prefix}${fBrand.trim()} ${fModel.trim()}`,
-        brand: fBrand.trim(),
-        model: fModel.trim(),
-        category: fCat,
-        price: numericPrice,
-        city: fCity.trim() || "İstanbul",
-        district: fDistrict.trim() || "Kadıköy",
-        phone: fPhone.trim() || null,
-        description: fDesc.trim(),
-        images: fImages,
-        is_wholesale: true,
-        min_order_qty: Math.max(1, Number(fMinOrderQty) || 1),
-        stock_qty: Math.max(1, Number(fStockQty) || 1),
-        has_invoice: fHasInvoice,
-        status: "approved",
-        user_id: currentUser.id,
-      };
-
       const { data, error } = await supabase
         .from("listings")
-        .insert(payload)
+        .insert({
+          title: `${prefix}${fBrand.trim()} ${fModel.trim()}`,
+          brand: fBrand.trim(),
+          model: fModel.trim(),
+          category: fCat,
+          price: Number(fPrice),
+          city: fCity.trim() || "İstanbul",
+          district: fDistrict.trim() || "Kadıköy",
+          description: fDesc.trim(),
+          is_wholesale: true,
+          min_order_qty: Math.max(1, Number(fMinQty) || 1),
+          stock_qty: Math.max(1, Number(fStockQty) || 1),
+          has_invoice: fHasInvoice,
+          trade_type: mode,
+          user_id: currentUser.id,
+        })
         .select("*")
         .single();
-
       if (error) {
-        setFormError(error.message || "Kayıt oluşturulamadı.");
+        setFormError(error.message);
         return;
       }
-
-      if (data) {
-        setListings((prev) => [data as WholesaleListing, ...prev]);
-      }
-      resetLotForm();
+      if (data) setListings((prev) => [data as WholesaleListing, ...prev]);
       setModal(null);
-      setToastMsg(
-        mode === "buy"
-          ? "Toptan alış talebiniz yayınlandı."
-          : "Toptan satış ilanınız yayınlandı."
-      );
-      window.setTimeout(() => setToastMsg(null), 3500);
+      showToast(mode === "buy" ? "Alış talebi açıldı." : "Toptan satış ilanı yayınlandı.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleCreateUrgent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+      const { data, error } = await supabase
+        .from("urgent_requests")
+        .insert({
+          requester_id: currentUser.id,
+          requester_label: currentUser.email?.split("@")[0] || "Mağaza",
+          category: uCat,
+          brand: uBrand.trim(),
+          model: uModel.trim(),
+          qty: Math.max(1, Number(uQty) || 1),
+          target_price: Number(uTargetPrice) || 0,
+          city: uCity.trim() || "İstanbul",
+          district: uDistrict.trim() || "Kadıköy",
+          note: uNote.trim(),
+          status: "open",
+          expires_at: expiresAt,
+        })
+        .select("*")
+        .single();
+      if (error) {
+        setFormError(error.message);
+        return;
+      }
+      if (data) setUrgentRequests((prev) => [data as UrgentRequest, ...prev]);
+      setModal(null);
+      setSection("urgent");
+      showToast("2 saatlik acil talep onaylandı ve eşleşen tedarikçilere iletildi.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !selectedUrgent) return;
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase
+        .from("urgent_offers")
+        .insert({
+          request_id: selectedUrgent.id,
+          supplier_id: currentUser.id,
+          supplier_company: oCompany.trim() || currentUser.email?.split("@")[0] || "Tedarikçi",
+          supplier_phone: oPhone.trim(),
+          supplier_city: oCity.trim() || "İstanbul",
+          unit_price: Number(oPrice),
+          available_qty: Math.max(1, Number(oQty) || 1),
+          delivery_note: oNote.trim(),
+          status: "pending",
+        })
+        .select("*")
+        .single();
+      if (error) {
+        setFormError(error.message);
+        return;
+      }
+      if (data) setUrgentOffers((prev) => [...prev, data as UrgentOffer]);
+      setModal(null);
+      showToast("Maskeli teklifiniz iletildi. Onaylanırsa detaylarınız açılır.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openUrgentThread = async (req: UrgentRequest) => {
+    setSelectedUrgent(req);
+    setMsgText("");
+    setModal("urgent_thread");
+    const { data } = await supabase
+      .from("urgent_messages")
+      .select("*")
+      .eq("request_id", req.id)
+      .order("created_at", { ascending: true });
+    if (data) setUrgentMessages(data as UrgentMessage[]);
+  };
+
+  const handleAcceptOffer = async (req: UrgentRequest, offer: UrgentOffer) => {
+    if (!currentUser || req.requester_id !== currentUser.id) return;
+    await supabase
+      .from("urgent_offers")
+      .update({ status: "accepted" })
+      .eq("id", offer.id);
+    await supabase
+      .from("urgent_offers")
+      .update({ status: "rejected" })
+      .eq("request_id", req.id)
+      .neq("id", offer.id);
+    await supabase
+      .from("urgent_requests")
+      .update({ status: "matched", accepted_offer_id: offer.id })
+      .eq("id", req.id);
+
+    setUrgentOffers((prev) =>
+      prev.map((o) =>
+        o.request_id !== req.id
+          ? o
+          : o.id === offer.id
+          ? { ...o, status: "accepted" }
+          : { ...o, status: "rejected" }
+      )
+    );
+    setUrgentRequests((prev) =>
+      prev.map((r) =>
+        r.id === req.id ? { ...r, status: "matched", accepted_offer_id: offer.id } : r
+      )
+    );
+    setSelectedUrgent({ ...req, status: "matched", accepted_offer_id: offer.id });
+    showToast(`${offer.supplier_company} teklifi onaylandı. Özel mesajlaşma açıldı.`);
+  };
+
+  const handleSendUrgentMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !selectedUrgent || !msgText.trim()) return;
+    const { data } = await supabase
+      .from("urgent_messages")
+      .insert({
+        request_id: selectedUrgent.id,
+        sender_id: currentUser.id,
+        sender_label: currentUser.email?.split("@")[0] || "Üye",
+        body: msgText.trim(),
+      })
+      .select("*")
+      .single();
+    if (data) setUrgentMessages((prev) => [...prev, data as UrgentMessage]);
+    setMsgText("");
+  };
+
+  const isMatchedToMe = useCallback(
+    (req: UrgentRequest) => {
+      if (!myPref || !myPref.notify_urgent) return true;
+      const catOk = myPref.categories.length === 0 || myPref.categories.includes(req.category);
+      const brandOk =
+        myPref.brands.length === 0 ||
+        myPref.brands.some((b) => b.toLowerCase() === req.brand.toLowerCase());
+      return catOk && brandOk;
+    },
+    [myPref]
+  );
+
+  const visibleUrgent = useMemo(() => {
+    return urgentRequests.filter((r) => {
+      if (new Date(r.expires_at).getTime() <= nowMs && r.status === "open") return false;
+      if (onlyMatchedUrgent && currentUser && r.requester_id !== currentUser.id) {
+        return isMatchedToMe(r);
+      }
+      return true;
+    });
+  }, [urgentRequests, nowMs, onlyMatchedUrgent, currentUser, isMatchedToMe]);
+
   const filteredListings = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = listings.filter((item) => {
-      const cat = normalizeWholesaleCategory(item.category);
-      const isBuyRequest =
-        item.trade_type === "buy" || (item.title || "").startsWith("[ALIŞ TALEBİ]");
-
-      if (activeTab !== "all" && cat !== activeTab) return false;
-      if (tradeFilter === "buy" && !isBuyRequest) return false;
-      if (tradeFilter === "sell" && isBuyRequest) return false;
-      if (city && !(item.city || "").toLowerCase().includes(city.toLowerCase())) return false;
+    return listings.filter((i) => {
+      if (activeTab !== "all" && i.category !== activeTab) return false;
       if (q) {
-        const hay = `${item.title} ${item.brand} ${item.model} ${item.city} ${item.district} ${item.description}`.toLowerCase();
+        const hay = `${i.title} ${i.brand} ${i.model} ${i.city}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
+  }, [listings, activeTab, search]);
 
-    return [...list].sort((a, b) => {
-      if (sort === "price_asc") return a.price - b.price;
-      if (sort === "price_desc") return b.price - a.price;
-      return 0;
-    });
-  }, [listings, activeTab, tradeFilter, search, city, sort]);
-
-  // Oturum kontrolü tamamlanmadan kısa bekleme
   if (!authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#070514] text-slate-300 text-sm">
@@ -340,74 +458,65 @@ export default function ToptanPage() {
     );
   }
 
-  // Oturum yoksa sadece Toptan B2B giriş ekranı gösterilir
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#070514] text-slate-100 px-4 py-8">
-        <div className="mx-auto w-full max-w-5xl">
-          {/* Sabit Reklam Bannerı */}
+      <div className="min-h-screen bg-[#070514] text-slate-100 px-4 py-8">
+        <div className="mx-auto max-w-5xl">
           <section className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#1c103b] via-[#27134e] to-[#170d2e] px-5 py-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                 B2B SPONSORLU REKLAM ALANI
               </p>
-              <h1 className="mt-0.5 text-base font-bold text-white">
-                Toptancınız, Distribütörünüz veya Kargo Çözümünüz Burada Yer Alsın
+              <h1 className="text-base font-bold text-white">
+                Toptancınız, Distribütörünüz veya Acil Havuz Desteğiniz Burada Yer Alsın
               </h1>
             </div>
-            <a
-              href="mailto:reklam@cepio.net"
-              className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
-            >
+            <a href="mailto:reklam@cepio.net" className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
               B2B Reklam Ver
             </a>
           </section>
 
-          <div className="mx-auto w-full max-w-md rounded-2xl border border-amber-400/35 bg-[#120c26] p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-amber-300">
-              Bayi &amp; Dükkan Toptan Girişi
-            </h2>
-            <p className="mt-1 mb-5 text-xs text-slate-300">
-              Bu alan sadece onaylı mağaza, servis ve toptancı hesaplarına açıktır.
-            </p>
+          <form
+            onSubmit={handleLogin}
+            className="mx-auto max-w-md rounded-2xl border border-amber-400/35 bg-[#120c26] p-6 shadow-2xl"
+          >
+            <h2 className="text-lg font-bold text-amber-300">Toptan (B2B) Giriş</h2>
             {loginError && (
-              <div className="mb-3 rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+              <div className="mt-3 rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
                 {loginError}
               </div>
             )}
-            <form onSubmit={handleLoginSubmit} className="space-y-3">
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="Onaylı Kullanıcı E-posta"
-                className="w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
-              />
-              <input
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="Şifre"
-                className="w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
-              />
-              <button
-                type="submit"
-                disabled={loginBusy}
-                className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
-              >
-                {loginBusy ? "Giriş yapılıyor..." : "Toptan Pazarına Gir"}
-              </button>
-            </form>
+            <input
+              type="email"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="Onaylı E-posta"
+              className="mt-4 w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm"
+            />
+            <input
+              type="password"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Şifre"
+              className="mt-3 w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={loginBusy}
+              className="mt-4 w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950"
+            >
+              {loginBusy ? "Giriş yapılıyor..." : "Toptan Pazarına Gir"}
+            </button>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="mt-4 w-full rounded-xl border border-white/15 py-2 text-xs text-slate-300 hover:bg-white/5"
+              className="mt-3 w-full rounded-xl border border-white/15 py-2 text-xs text-slate-300"
             >
               Perakende Vitrine Dön
             </button>
-          </div>
+          </form>
         </div>
       </div>
     );
@@ -415,60 +524,86 @@ export default function ToptanPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070514] text-slate-100">
-      {/* Üst Bar */}
       <header className="sticky top-0 z-30 border-b border-violet-500/20 bg-[#0b071d]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <span className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-extrabold tracking-wide text-white">
+          <div className="flex items-center gap-2">
+            <span className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-extrabold text-white">
               CEPIO B2B
             </span>
-            <div className="hidden sm:block">
-              <p className="text-sm font-bold text-white leading-tight">
-                Bayi &amp; Dükkan Toptan Pazarı
-              </p>
-              <p className="text-[11px] text-slate-400">
-                Sadece onaylı mağaza, servis ve toptancı hesaplarına açık
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSection("market")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                section === "market" ? "bg-violet-600 text-white" : "bg-[#130e2a] text-slate-300"
+              }`}
+            >
+              Toptan Pazar
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection("urgent")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                section === "urgent" ? "bg-amber-400 text-slate-950" : "bg-amber-500/15 text-amber-200"
+              }`}
+            >
+              Acil Havuz (2 Saat) • {visibleUrgent.length}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                resetLotForm();
-                setModal("create_lot");
-              }}
-              className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-500"
+              onClick={() => setPrefsOpen(true)}
+              className="rounded-lg border border-violet-400/40 bg-[#130e2a] px-3 py-2 text-xs font-semibold text-violet-200"
             >
-              + Toptan İlan Ver
+              Eşleşme Seçimim
             </button>
-
             <button
               type="button"
               onClick={() => {
-                resetLotForm();
+                setFormError(null);
+                setModal("create_urgent");
+              }}
+              className="rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950"
+            >
+              + Acil Talep Aç
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setModal("create_lot");
+              }}
+              className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white"
+            >
+              + Satış İlanı
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
                 setModal("create_buy_request");
               }}
-              className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
+              className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold"
             >
-              + Alış Talebi Aç
+              + Alış Talebi
             </button>
-
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="rounded-lg border border-violet-500/35 bg-[#130e2a] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-violet-950"
+              className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300"
             >
-              Perakende Vitrin
+              Perakende
             </button>
-
             <button
               type="button"
-              onClick={handleSignOut}
-              className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.push("/");
+              }}
+              className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200"
             >
-              Çıkış ({currentUser.email?.split("@")[0]})
+              Çıkış
             </button>
           </div>
         </div>
@@ -481,452 +616,364 @@ export default function ToptanPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
               B2B SPONSORLU REKLAM ALANI
             </p>
-            <h1 className="mt-0.5 text-base font-bold text-white">
-              Toptancınız, Distribütörünüz veya Kargo Çözümünüz Burada Yer Alsın
+            <h1 className="text-base font-bold text-white">
+              Mağazalar Arası Acil Stok &amp; Toptan Havuzu — Seçmeli Eşleşme, 2 Saatlik Teklif Penceresi
             </h1>
-            <p className="text-xs text-slate-300">
-              Doğrudan aktif bayi, mağaza ve teknik servis karar vericilerine ulaşın.
-            </p>
           </div>
-          <a
-            href="mailto:reklam@cepio.net"
-            className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
-          >
+          <a href="mailto:reklam@cepio.net" className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
             B2B Reklam Ver
           </a>
         </section>
 
-        {toastMsg && (
+        {toast && (
           <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-200">
-            {toastMsg}
+            {toast}
           </div>
         )}
 
-        {/* Kategori & Talep Tipi Çubuğu */}
-        <section className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ["all", "Tümü"],
-                ["lot", "Telefon Lot"],
-                ["accessory", "Aksesuar Koli"],
-                ["wearable", "Giyilebilir"],
-                ["repair", "Servis Parça"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveTab(key)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activeTab === key
-                    ? "bg-violet-600 text-white"
-                    : "border border-violet-500/25 bg-[#130e2a] text-slate-300 hover:border-violet-400/50"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        {section === "urgent" ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={onlyMatchedUrgent}
+                  onChange={(e) => setOnlyMatchedUrgent(e.target.checked)}
+                />
+                Sadece benim seçtiğim marka/kategori eşleşmeleri (kendi taleplerim hariç)
+              </label>
+              <span>Teklif verenler onaylanana kadar maskeli görünür • Süre: 2 saat</span>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={tradeFilter}
-              onChange={(e) => setTradeFilter(e.target.value as "all" | "sell" | "buy")}
-              className="rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs text-white"
-            >
-              <option value="all">Satış + Alış Talepleri</option>
-              <option value="sell">Sadece Satış Lotları</option>
-              <option value="buy">Sadece Alış Talepleri</option>
-            </select>
+            {visibleUrgent.length === 0 ? (
+              <div className="rounded-2xl border border-violet-500/25 bg-[#120c26] p-10 text-center text-sm text-slate-400">
+                Aktif 2 saatlik acil talep bulunmuyor.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {visibleUrgent.map((req) => {
+                  const offers = urgentOffers.filter((o) => o.request_id === req.id);
+                  const isOwner = req.requester_id === currentUser.id;
+                  const accepted = offers.find((o) => o.id === req.accepted_offer_id);
 
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="İl..."
-              className="w-28 rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs text-white placeholder:text-slate-400"
-            />
+                  return (
+                    <article
+                      key={req.id}
+                      className="rounded-2xl border border-violet-500/30 bg-[#120c26] p-5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">
+                          {req.status === "matched" ? "ONAYLANDI" : `KALAN: ${formatRemaining(req.expires_at, nowMs)}`}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          {req.city} / {req.district}
+                        </span>
+                      </div>
 
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Marka, model veya il ara..."
-              className="w-48 rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs text-white placeholder:text-slate-400"
-            />
+                      <h2 className="mt-2 text-base font-bold text-white">
+                        {req.brand} {req.model} • {req.qty} adet
+                      </h2>
+                      <p className="text-xs text-violet-300">
+                        Hedef: {Number(req.target_price).toLocaleString("tr-TR")} TL / adet • Açan: {req.requester_label}
+                      </p>
+                      {req.note && <p className="mt-2 text-xs text-slate-300">{req.note}</p>}
 
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-              className="rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs text-white"
-            >
-              <option value="newest">En Yeni</option>
-              <option value="price_asc">Fiyat: Artan</option>
-              <option value="price_desc">Fiyat: Azalan</option>
-            </select>
-          </div>
-        </section>
+                      {/* Maskeli / Onaylı Teklif Listesi */}
+                      <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
+                        <p className="text-xs font-semibold text-slate-300">
+                          Gelen Teklifler ({offers.length})
+                        </p>
+                        {offers.map((off, idx) => {
+                          const revealed = off.status === "accepted" || off.supplier_id === currentUser.id;
+                          return (
+                            <div
+                              key={off.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs"
+                            >
+                              <div>
+                                <p className="font-bold text-white">
+                                  {revealed ? off.supplier_company : `Maskeli Teklif #${idx + 1}`}{" "}
+                                  <span className="text-amber-300">
+                                    • {Number(off.unit_price).toLocaleString("tr-TR")} TL
+                                  </span>
+                                </p>
+                                <p className="text-slate-400">
+                                  Stok: {off.available_qty} • {revealed ? `${off.supplier_city} • ${off.supplier_phone || "Tel gizli"}` : `${off.supplier_city} (Detay onayda açılır)`}
+                                </p>
+                              </div>
 
-        {pageError && (
-          <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
-            {pageError}
-          </div>
-        )}
+                              {isOwner && req.status === "open" && off.status === "pending" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAcceptOffer(req, off)}
+                                  className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-300"
+                                >
+                                  Teklifi Onayla
+                                </button>
+                              )}
+                              {off.status === "accepted" && (
+                                <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                                  Onaylandı
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
 
-        {/* Toptan İlan ve Alış Talebi Kartları */}
-        {loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-72 animate-pulse rounded-2xl border border-violet-500/20 bg-[#130e2a]"
-              />
-            ))}
-          </div>
-        ) : filteredListings.length === 0 ? (
-          <div className="rounded-2xl border border-violet-500/25 bg-[#130e2a] p-10 text-center text-sm text-slate-300">
-            Henüz bu filtreye uygun toptan ilan veya alış talebi yok.
-          </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {!isOwner && req.status === "open" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedUrgent(req);
+                              setFormError(null);
+                              setOPrice(String(req.target_price || ""));
+                              setOQty(String(req.qty));
+                              setONote("");
+                              setModal("offer_urgent");
+                            }}
+                            className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-500"
+                          >
+                            Maskeli Teklif Ver
+                          </button>
+                        )}
+                        {(accepted || isOwner) && (
+                          <button
+                            type="button"
+                            onClick={() => openUrgentThread(req)}
+                            className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200"
+                          >
+                            Özel Mesajlaşma
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         ) : (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredListings.map((item) => {
-              const cat = normalizeWholesaleCategory(item.category);
-              const isBuyRequest =
-                item.trade_type === "buy" || (item.title || "").startsWith("[ALIŞ TALEBİ]");
-              const cover = item.images?.[0];
+          <section>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["all", "Tümü"],
+                    ["lot", "Telefon Lot"],
+                    ["accessory", "Aksesuar Koli"],
+                    ["wearable", "Giyilebilir"],
+                    ["repair", "Servis Parça"],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setActiveTab(k)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                      activeTab === k ? "bg-violet-600 text-white" : "bg-[#130e2a] text-slate-300"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Marka, model veya il ara..."
+                className="w-60 rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs"
+              />
+            </div>
 
-              return (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredListings.map((item) => (
                 <article
                   key={item.id}
                   onClick={() => {
                     setSelectedListing(item);
                     setModal("detail");
                   }}
-                  className="group cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] transition hover:border-violet-400/70"
+                  className="cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] p-4 hover:border-violet-400/70"
                 >
-                  <div className="relative aspect-[16/10] w-full bg-[#090517]">
-                    {cover ? (
-                      <img
-                        src={cover}
-                        alt={item.title}
-                        className="h-full w-full object-cover transition group-hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                        {isBuyRequest ? "Alış Talebi" : "Görsel yok"}
-                      </div>
-                    )}
-                    <span
-                      className={`absolute left-3 top-3 rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
-                        isBuyRequest
-                          ? "bg-emerald-400 text-slate-950"
-                          : "bg-amber-400 text-slate-950"
-                      }`}
-                    >
-                      {isBuyRequest ? "ALIŞ TALEBİ" : "SATIŞ LOTU"}
-                    </span>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300">
+                    <span>{item.trade_type === "buy" ? "ALIŞ TALEBİ" : "SATIŞ LOTU"}</span>
+                    <span className="text-violet-300">{item.has_invoice ? "Faturalı" : "Belgesiz"}</span>
                   </div>
-
-                  <div className="p-4">
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-violet-300">
-                      <span>{CATEGORY_LABELS[cat] ?? item.category}</span>
-                      <span>{item.has_invoice ? "Faturalı" : "Belgesiz"}</span>
-                    </div>
-
-                    <h2 className="line-clamp-1 text-base font-bold text-white">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1 line-clamp-1 text-xs text-slate-400">
-                      {item.description || "Kurumsal bayi/dükkan çıkışı"}
-                    </p>
-
-                    <div className="mt-4 flex items-end justify-between gap-2 border-t border-violet-500/15 pt-3">
-                      <div>
-                        <p className="text-lg font-extrabold text-white">
-                          {Number(item.price).toLocaleString("tr-TR")} TL
-                          <span className="ml-1 text-xs font-normal text-slate-400">
-                            / adet
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          Min: {item.min_order_qty ?? 5} adet • Stok: {item.stock_qty ?? 20} •{" "}
-                          {item.city}/{item.district}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedListing(item);
-                          setInquiryQty(String(item.min_order_qty ?? 5));
-                          setInquiryNote("");
-                          setInquirySent(false);
-                          setModal("inquiry");
-                        }}
-                        className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-violet-500"
-                      >
-                        Talep Oluştur
-                      </button>
+                  <h2 className="mt-2 text-base font-bold text-white">{item.title}</h2>
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-400">{item.description}</p>
+                  <div className="mt-4 flex items-end justify-between border-t border-white/10 pt-3">
+                    <div>
+                      <p className="text-lg font-extrabold text-white">
+                        {Number(item.price).toLocaleString("tr-TR")} TL / adet
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Min {item.min_order_qty ?? 5} • Stok {item.stock_qty ?? 20} • {item.city}/{item.district}
+                      </p>
                     </div>
                   </div>
                 </article>
-              );
-            })}
+              ))}
+            </div>
           </section>
         )}
       </main>
 
-      {/* Satış İlanı veya Alış Talebi Oluşturma Modalı */}
-      {(modal === "create_lot" || modal === "create_buy_request") && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form
-            onSubmit={(e) =>
-              handlePublish(e, modal === "create_buy_request" ? "buy" : "sell")
-            }
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl"
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">
-                {modal === "create_buy_request"
-                  ? "Yeni Toptan Alış Talebi"
-                  : "Yeni Toptan Satış İlanı"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs"
-              >
-                Kapat
-              </button>
+      {/* Seçmeli Eşleşme Modalı */}
+      <SupplierPrefsModal
+        open={prefsOpen}
+        userId={currentUser.id}
+        userEmail={currentUser.email || ""}
+        onClose={() => setPrefsOpen(false)}
+        onSaved={() => {
+          void loadAll(currentUser.id);
+          showToast("Eşleşme tercihleriniz güncellendi.");
+        }}
+      />
+
+      {/* Acil Talep Aç Modalı */}
+      {modal === "create_urgent" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <form onSubmit={handleCreateUrgent} className="w-full max-w-lg rounded-2xl border border-amber-400/40 bg-[#130d29] p-6 space-y-3">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold text-amber-300">2 Saatlik Acil Talep Aç</h2>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
             </div>
-
-            {formError && (
-              <div className="mb-3 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
-                {formError}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <select
-                value={fCat}
-                onChange={(e) =>
-                  setFCat(e.target.value as Exclude<WholesaleCategory, "all">)
-                }
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              >
+            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <select value={uCat} onChange={(e) => setUCat(e.target.value)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
                 <option value="lot">Telefon Lot</option>
                 <option value="accessory">Aksesuar Koli</option>
                 <option value="wearable">Giyilebilir</option>
                 <option value="repair">Servis Parça</option>
               </select>
-
-              <input
-                type="number"
-                value={fPrice}
-                onChange={(e) => setFPrice(e.target.value)}
-                placeholder={
-                  modal === "create_buy_request"
-                    ? "Hedef Birim Fiyat (TL)"
-                    : "Birim Fiyat (TL)"
-                }
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="text"
-                value={fBrand}
-                onChange={(e) => setFBrand(e.target.value)}
-                placeholder="Marka"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="text"
-                value={fModel}
-                onChange={(e) => setFModel(e.target.value)}
-                placeholder="Model"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="number"
-                value={fMinOrderQty}
-                onChange={(e) => setFMinOrderQty(e.target.value)}
-                placeholder="Min Adet"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="number"
-                value={fStockQty}
-                onChange={(e) => setFStockQty(e.target.value)}
-                placeholder={modal === "create_buy_request" ? "Aranan Toplam Adet" : "Stok Adedi"}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="text"
-                value={fCity}
-                onChange={(e) => setFCity(e.target.value)}
-                placeholder="İl"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-
-              <input
-                type="text"
-                value={fDistrict}
-                onChange={(e) => setFDistrict(e.target.value)}
-                placeholder="İlçe"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
+              <input type="text" required value={uBrand} onChange={(e) => setUBrand(e.target.value)} placeholder="Marka (Apple, Samsung...)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" required value={uModel} onChange={(e) => setUModel(e.target.value)} placeholder="Model" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" min={1} required value={uQty} onChange={(e) => setUQty(e.target.value)} placeholder="Adet" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" min={0} required value={uTargetPrice} onChange={(e) => setUTargetPrice(e.target.value)} placeholder="Hedef Fiyat (TL)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" value={uCity} onChange={(e) => setUCity(e.target.value)} placeholder="İl" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
             </div>
-
-            <div className="mt-3">
-              <input
-                type="text"
-                value={fPhone}
-                onChange={(e) => setFPhone(e.target.value)}
-                placeholder="İletişim Telefonu (opsiyonel)"
-                className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
-            </div>
-
-            {modal === "create_lot" && (
-              <div className="mt-3">
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={photoBusy}
-                  onChange={handlePhotoUpload}
-                  className="text-xs text-slate-300"
-                />
-              </div>
-            )}
-
-            <textarea
-              rows={3}
-              value={fDesc}
-              onChange={(e) => setFDesc(e.target.value)}
-              placeholder="Fatura, teslimat, garanti veya lot detayı..."
-              className="mt-3 w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-            />
-
-            <label className="mt-3 flex items-center gap-2 text-xs text-slate-200">
-              <input
-                type="checkbox"
-                checked={fHasInvoice}
-                onChange={(e) => setFHasInvoice(e.target.checked)}
-              />
-              Faturalı
-            </label>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="submit"
-                disabled={submitting || photoBusy}
-                className={`rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50 ${
-                  modal === "create_buy_request"
-                    ? "bg-amber-400 text-slate-950 hover:bg-amber-300"
-                    : "bg-violet-600 text-white hover:bg-violet-500"
-                }`}
-              >
-                {submitting
-                  ? "Kaydediliyor..."
-                  : modal === "create_buy_request"
-                  ? "Alış Talebini Yayınla"
-                  : "Satış İlanını Yayınla"}
-              </button>
-            </div>
+            <textarea rows={2} value={uNote} onChange={(e) => setUNote(e.target.value)} placeholder="Acil müşteri / fatura / teslim notu..." className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <button type="submit" disabled={submitting} className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950">
+              {submitting ? "Gönderiliyor..." : "Onayla ve Eşleşenlere Gönder (2 Saat)"}
+            </button>
           </form>
         </div>
       )}
 
-      {/* Karttan Hızlı Talep Modalı */}
-      {modal === "inquiry" && selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Talep Oluştur</h2>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs"
-              >
-                Kapat
-              </button>
+      {/* Maskeli Teklif Ver Modalı */}
+      {modal === "offer_urgent" && selectedUrgent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <form onSubmit={handleSubmitOffer} className="w-full max-w-md rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 space-y-3">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">Maskeli Teklif Ver</h2>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
             </div>
-            <p className="mb-3 text-xs text-slate-300">{selectedListing.title}</p>
-            {inquirySent ? (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 p-4 text-sm text-emerald-200">
-                Talebiniz alındı. İlan sahibi en kısa sürede dönüş yapacaktır.
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setInquirySent(true);
-                }}
-                className="space-y-3"
-              >
-                <input
-                  type="number"
-                  min={1}
-                  value={inquiryQty}
-                  onChange={(e) => setInquiryQty(e.target.value)}
-                  placeholder="Talep Edilen Adet"
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
-                />
-                <textarea
-                  rows={3}
-                  value={inquiryNote}
-                  onChange={(e) => setInquiryNote(e.target.value)}
-                  placeholder="Teslimat, fatura veya teklif notunuz..."
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white hover:bg-violet-500"
-                >
-                  Talebi Gönder
-                </button>
-              </form>
-            )}
+            <p className="text-xs text-slate-300">{selectedUrgent.brand} {selectedUrgent.model} • {selectedUrgent.qty} adet</p>
+            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            <input type="text" required value={oCompany} onChange={(e) => setOCompany(e.target.value)} placeholder="Mağaza / Toptancı Adı (onayda açılır)" className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <input type="text" value={oPhone} onChange={(e) => setOPhone(e.target.value)} placeholder="Telefon (onayda açılır)" className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <div className="grid grid-cols-2 gap-3">
+              <input type="number" required value={oPrice} onChange={(e) => setOPrice(e.target.value)} placeholder="Birim Teklif (TL)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" min={1} required value={oQty} onChange={(e) => setOQty(e.target.value)} placeholder="Hazır Adet" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            </div>
+            <input type="text" value={oCity} onChange={(e) => setOCity(e.target.value)} placeholder="İl" className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <textarea rows={2} value={oNote} onChange={(e) => setONote(e.target.value)} placeholder="Kurye / elden teslim notu..." className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white">
+              {submitting ? "Gönderiliyor..." : "Teklifi İlet"}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Onay Sonrası Özel Mesajlaşma */}
+      {modal === "urgent_thread" && selectedUrgent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-amber-400/40 bg-[#130d29] p-6">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <h2 className="text-base font-bold text-amber-300">
+                Özel Mesajlaşma • {selectedUrgent.brand} {selectedUrgent.model}
+              </h2>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
+            </div>
+            <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
+              {urgentMessages.length === 0 ? (
+                <p className="text-xs text-slate-400">Henüz mesaj yok. Teslimat ve fatura detayını buradan yazın.</p>
+              ) : (
+                urgentMessages.map((m) => (
+                  <div key={m.id} className="rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs">
+                    <p className="font-semibold text-violet-200">{m.sender_label}</p>
+                    <p className="mt-1 text-white">{m.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <form onSubmit={handleSendUrgentMessage} className="mt-3 flex gap-2">
+              <input type="text" value={msgText} onChange={(e) => setMsgText(e.target.value)} placeholder="Mesaj yaz..." className="flex-1 rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <button type="submit" className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">Gönder</button>
+            </form>
           </div>
+        </div>
+      )}
+
+      {/* Satış / Alış İlan Modalı */}
+      {(modal === "create_lot" || modal === "create_buy_request") && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <form
+            onSubmit={(e) => handleCreateMarket(e, modal === "create_buy_request" ? "buy" : "sell")}
+            className="w-full max-w-lg rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 space-y-3"
+          >
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">
+                {modal === "create_buy_request" ? "Yeni Alış Talebi" : "Yeni Toptan Satış İlanı"}
+              </h2>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
+            </div>
+            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <select value={fCat} onChange={(e) => setFCat(e.target.value as Exclude<WholesaleCategory, "all">)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+                <option value="lot">Telefon Lot</option>
+                <option value="accessory">Aksesuar Koli</option>
+                <option value="wearable">Giyilebilir</option>
+                <option value="repair">Servis Parça</option>
+              </select>
+              <input type="number" required value={fPrice} onChange={(e) => setFPrice(e.target.value)} placeholder="Birim Fiyat (TL)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" required value={fBrand} onChange={(e) => setFBrand(e.target.value)} placeholder="Marka" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" required value={fModel} onChange={(e) => setFModel(e.target.value)} placeholder="Model" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" min={1} value={fMinQty} onChange={(e) => setFMinQty(e.target.value)} placeholder="Min Adet" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" min={1} value={fStockQty} onChange={(e) => setFStockQty(e.target.value)} placeholder="Stok" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" value={fCity} onChange={(e) => setFCity(e.target.value)} placeholder="İl" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" value={fDistrict} onChange={(e) => setFDistrict(e.target.value)} placeholder="İlçe" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            </div>
+            <textarea rows={3} required value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="Fatura, garanti, koli detayı..." className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={fHasInvoice} onChange={(e) => setFHasInvoice(e.target.checked)} />
+              Faturalı
+            </label>
+            <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white">
+              {submitting ? "Kaydediliyor..." : "Yayınla"}
+            </button>
+          </form>
         </div>
       )}
 
       {/* Detay Modalı */}
       {modal === "detail" && selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-violet-500/40 bg-[#130d29] p-6">
+            <div className="flex justify-between items-start">
               <div>
                 <h2 className="text-lg font-bold">{selectedListing.title}</h2>
-                <p className="text-xs text-slate-400">
-                  {selectedListing.city} / {selectedListing.district}
-                </p>
+                <p className="text-xs text-slate-400">{selectedListing.city} / {selectedListing.district}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs"
-              >
-                Kapat
-              </button>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
             </div>
             <p className="mt-4 text-2xl font-extrabold text-amber-300">
               {Number(selectedListing.price).toLocaleString("tr-TR")} TL / adet
             </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Min: {selectedListing.min_order_qty ?? 5} adet • Stok:{" "}
-              {selectedListing.stock_qty ?? 20}
-            </p>
-            <p className="mt-3 whitespace-pre-line text-sm text-slate-200">
-              {selectedListing.description}
-            </p>
+            <p className="mt-2 whitespace-pre-line text-sm text-slate-200">{selectedListing.description}</p>
           </div>
         </div>
       )}
