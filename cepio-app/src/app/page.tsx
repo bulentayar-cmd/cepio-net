@@ -296,10 +296,13 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
 
     const syncSession = async () => {
       try {
-        const { data } = await     return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
+        try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        setCurrentUser(data.session.user);
+      }
+    } catch {}
+    return () => {};
   }, []);
 
   useEffect(() => {
@@ -373,7 +376,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
       }
       map[key].count += 1;
     }
-    return Object.values(map)(a, b) => Number(isPlusListing(b)) - Number(isPlusListing(a)) => a.label.localeCompare(b.label, "tr-TR"));
+    return Object.values(map).sort((a, b) => a.label.localeCompare(b.label, "tr-TR"));
   }, [approvedInTab]);
 
   const filtered = useMemo(() => {
