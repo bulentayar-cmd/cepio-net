@@ -300,8 +300,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   useEffect(() => {
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
-    } catch {}
-  }, [listings]);
+  }, []);
 
   useEffect(() => {
     if (modal !== "ilan") return;
