@@ -294,12 +294,21 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
       }
     };
 
-    const syncSession = async () => {
-      try {
-        const { data } = await     return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
+      const syncSession = async () => {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (active && data.session?.user) {
+            await applySessionUser(data.session.user);
+          }
+        } catch {
+          // ignore session sync error
+        }
+      };
+      void syncSession();
+      return () => {
+        active = false;
+        listener.subscription.unsubscribe();
+      };
   }, []);
 
   useEffect(() => {
