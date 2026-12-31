@@ -1,330 +1,219 @@
 "use client";
-import { PHONE_BRANDS, PHONE_BRAND_MODELS } from "@/data/phoneCatalog";
-import AuthScreen from "@/components/AuthModalOrPage";
-import { supabase } from "@/lib/supabase";
-import React, { useEffect, useMemo, useState } from "react";
-import { CITIES, LOCATIONS } from "@/lib/locations";
 
-type Category = "telefon" | "aksesuar" | "giyilebilir" | "tamir";
-type Status = "approved" | "pending" | "rejected";
-type AccountType = "bireysel" | "magaza" | "servis" | "toptanci";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+
+type Category = "plus" | "phone" | "tablet" | "accessory" | "repair";
+type SortKey = "newest" | "price_asc" | "price_desc";
+type ModalMode = "create" | "detail" | "auth" | null;
 
 interface Listing {
-  id: number;
-  category: Category;
+  id: string;
+  title: string;
   brand: string;
   model: string;
+  category: Category;
   price: number;
   city: string;
   district: string;
-  seller?: string;
-  featured: boolean;
-  status: Status;
-  color: string;
-  desc?: string;
-  images?: string[];
-  storage?: string;
-  battery?: string;
-  condition?: string;
-  warranty?: string;
-  turnaround?: string;
-  partQuality?: string;
-  swap?: boolean;
-  phone?: string;
+  battery_health?: number | null;
+  storage?: string | null;
+  condition?: string | null;
+  warranty?: string | null;
+  description: string;
+  phone?: string | null;
+  images: string[];
+  swap_allowed?: boolean;
+  is_featured?: boolean;
+  status?: string;
+  user_id?: string | null;
+  created_at?: string;
 }
 
-const INITIAL_LISTINGS: Listing[] = [
-  { id: 1001, category: "telefon", brand: "Apple", model: "iPhone 15 Pro", price: 66500, city: "İstanbul", district: "Kadıköy", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#312e81", desc: "256 GB, pil %94, değişensiz, kutulu TR cihazı.", storage: "256 GB", battery: "%94", condition: "Çok İyi", warranty: "Var" },
-  { id: 1002, category: "telefon", brand: "Samsung", model: "Galaxy S24 Ultra", price: 54900, city: "Ankara", district: "Çankaya", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#4c1d95", desc: "512 GB, kozmetik A sınıfı, faturalı.", storage: "512 GB", battery: "%98", condition: "Sıfır Ayarında", warranty: "Var" },
-  { id: 1003, category: "telefon", brand: "Apple", model: "iPhone 14", price: 33200, city: "İzmir", district: "Karşıyaka", seller: "Bireysel", featured: true, status: "approved", color: "#4338ca", desc: "128 GB, pil %88, çiziksiz ekran.", storage: "128 GB", battery: "%88", condition: "İyi", warranty: "Yok" },
-  { id: 1004, category: "telefon", brand: "Xiaomi", model: "14 512GB", price: 35800, city: "Bursa", district: "Nilüfer", seller: "Bireysel", featured: false, status: "approved", color: "#6d28d9", desc: "TR kayıtlı, orijinal şarj aletiyle birlikte.", storage: "512 GB", battery: "%95", condition: "Çok İyi", warranty: "Var" },
-  { id: 1005, category: "telefon", brand: "Apple", model: "iPhone 13", price: 27400, city: "Antalya", district: "Muratpaşa", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#3730a3", desc: "128 GB, pil %86, mağaza kontrollü.", storage: "128 GB", battery: "%86", condition: "İyi", warranty: "Yok" },
-  { id: 1006, category: "telefon", brand: "Huawei", model: "P60 Pro", price: 29900, city: "Gaziantep", district: "Şehitkamil", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#5b21b6", desc: "Temiz kullanım, kamera sorunsuz.", storage: "256 GB", battery: "%91", condition: "Çok İyi", warranty: "Yok" },
-  { id: 1007, category: "aksesuar", brand: "Apple", model: "MagSafe 20W", price: 1150, city: "İstanbul", district: "Şişli", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#4338ca", desc: "Orijinal kutulu hızlı şarj adaptörü." },
-  { id: 1008, category: "aksesuar", brand: "Spigen", model: "Liquid Kılıf", price: 850, city: "Bursa", district: "Nilüfer", seller: "Onaylı Mağaza", featured: false, status: "approved", color: "#334155", desc: "Sıfır ayarında darbe emici kılıf." },
-  { id: 1013, category: "giyilebilir", brand: "Apple", model: "Watch Ultra 2", price: 28500, city: "İstanbul", district: "Kadıköy", seller: "Onaylı Mağaza", featured: true, status: "approved", color: "#312e81", desc: "49 mm titanyum kasa, pil %96, Alpine kordon." },
-  { id: 1014, category: "giyilebilir", brand: "Samsung", model: "Galaxy Watch 6", price: 7900, city: "Ankara", district: "Çankaya", seller: "Bireysel", featured: false, status: "approved", color: "#4c1d95", desc: "44 mm LTE, çiziksiz ekran, kutulu." },
-  { id: 1009, category: "tamir", brand: "Ekran Tamiri", model: "OLED Ekran", price: 4500, city: "İstanbul", district: "Kartal", seller: "Onaylı Servis", featured: true, status: "approved", color: "#6d28d9", desc: "Aynı gün True Tone aktarımlı ekran değişimi." },
-  { id: 1010, category: "tamir", brand: "Anakart", model: "Face ID", price: 2800, city: "Antalya", district: "Muratpaşa", seller: "Onaylı Servis", featured: false, status: "approved", color: "#312e81", desc: "Mikro lehimleme ve entegre onarımı." },
-  { id: 1011, category: "telefon", brand: "OnePlus", model: "12 256GB", price: 34500, city: "Kocaeli", district: "İzmit", seller: "Bireysel", featured: false, status: "pending", color: "#4c1d95", desc: "Az kullanılmış." },
-  { id: 1012, category: "tamir", brand: "Batarya", model: "Pil Değişimi", price: 1650, city: "Mersin", district: "Yenişehir", seller: "Onaylı Servis", featured: false, status: "pending", color: "#5b21b6", desc: "Yüksek kapasite pil yenileme." },
-];
+const CATEGORY_LABELS: Record<Category, string> = {
+  plus: "Plus Öne Çıkanlar",
+  phone: "Telefon",
+  tablet: "Tablet",
+  accessory: "Aksesuar",
+  repair: "Teknik Servis",
+};
 
-const STORAGE_KEY = "cepio_next_state_v2";
-const USER_KEY = "cepio_demo_user_v1";
-const DRAFT_KEY = "cepio_ilan_draft_v1";
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-
-function normalizeBrandKey(brand: string) {
-  return brand.trim().toLocaleLowerCase("tr-TR");
-}
-
-function shortTitle(brand: string, model: string) {
-  return `${brand} ${model}`.trim().split(/\s+/).slice(0, 3).join(" ");
-}
-
-function normalizePhone(input: string) {
-  const digits = input.replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("90") && digits.length === 12) return `0${digits.slice(2)}`;
-  return digits.slice(0, 11);
-}
-
-function formatPhone(digits: string) {
-  const d = digits.replace(/\D/g, "").slice(0, 11);
-  if (d.length <= 4) return d;
-  if (d.length <= 7) return `${d.slice(0, 4)} ${d.slice(4)}`;
-  if (d.length <= 9) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
-  return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`;
-}
-
-async function compressImage(file: File): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject());
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = reject;
-    el.src = dataUrl;
-  });
-
-  const maxSide = 1200;
-  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(img.width * scale));
-  canvas.height = Math.max(1, Math.round(img.height * scale));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return dataUrl;
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.82);
-}
-
-
-type ConditionFilter = "all" | "new" | "used";
-
-function isZeroConditionItem(item: { condition?: string; desc?: string }): boolean {
-  const c = (item.condition ?? "").toLowerCase();
-  if (c.includes("sıfır") || c.includes("sifir") || c.includes("zero") || c.includes("new")) {
-    return true;
-  }
-  return false;
-}
+const DRAFT_STORAGE_KEY = "cepio_listing_draft_v1";
 
 export default function HomePage() {
-  
-  const [kvkkAccepted, setKvkkAccepted] = useState(false);
-  const [activeTab, setActiveTab] = useState<"plus" | "category">("plus");
-  const isPlusListing = (it: any) => Boolean(it?.featured || it?.featured_request || it?.is_plus || it?.plus);
-const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
-  const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
+  // Oturum ve vitrin state'leri
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [canAccessWholesale, setCanAccessWholesale] = useState(false);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
 
-  const [listings, setListings] = useState<Listing[]>(INITIAL_LISTINGS);
-  const [onlyZeroCondition, setOnlyZeroCondition] = useState(false);
-  const [conditionFilter, setConditionFilter] = useState<ConditionFilter>("all");
-  const [activeTab, setActiveTab] = useState<Category>("telefon");
-  const [selectedBrandKey, setSelectedBrandKey] = useState("");
+  // Filtre ve sıralama state'leri
+  const [activeTab, setActiveTab] = useState<"all" | Category>("all");
+  const [selectedBrandKey, setSelectedBrandKey] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<"featured" | "priceAsc" | "priceDesc">("featured");
   const [city, setCity] = useState("");
   const [district, setDistrict] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-  const [showAd, setShowAd] = useState(true);
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [sort, setSort] = useState<SortKey>("newest");
+  const [onlyZeroCondition, setOnlyZeroCondition] = useState(false);
 
-  const [currentUser, setCurrentUser] = useState<{ name: string; type: AccountType } | null>(null);
-  const [canAccessWholesale, setCanAccessWholesale] = useState(false);
+  // Modal ve admin state'leri
+  const [modal, setModal] = useState<ModalMode>(null);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [modal, setModal] = useState<null | "auth" | "ilan" | "paket">(null);
-  const [msgText, setMsgText] = useState("");
+  const [adminOpen, setAdminOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  // İlan Ver formu
-  const [fCat, setFCat] = useState<Category>("telefon");
-  const [fBrand, setFBrand] = useState(defaultBrand);
-  const [fModel, setFModel] = useState(defaultModel);
-  const [fPrice, setFPrice] = useState("");
-  const [fCity, setFCity] = useState("İstanbul");
-  const [fDistrict, setFDistrict] = useState("Kadıköy");
-  const [fStorage, setFStorage] = useState("128 GB");
-  const [fBattery, setFBattery] = useState("");
-  const [fCondition, setFCondition] = useState("Çok İyi");
-  const [fWarranty, setFWarranty] = useState("Yok");
-  const [fTurnaround, setFTurnaround] = useState("Aynı gün");
-  const [fPartQuality, setFPartQuality] = useState("Orijinal / Onaylı");
-  const [fSwap, setFSwap] = useState(false);
-  const [fPhone, setFPhone] = useState("");
-  const [fDesc, setFDesc] = useState("");
-  const [fFeatured, setFFeatured] = useState(false);
-  const [fImages, setFImages] = useState<string[]>([]);
-  const [formError, setFormError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
 
-  const availablePhoneModels = useMemo(
-    () => PHONE_BRAND_MODELS[fBrand] ?? ["Diğer"],
-    [fBrand]
-  );
+  // İlan formu state'leri
+  const [fCat, setFCat] = useState<Category>("phone");
+  const [fBrand, setFBrand] = useState("");
+  const [fModel, setFModel] = useState("");
+  const [fPrice, setFPrice] = useState("");
+  const [fBattery, setFBattery] = useState("");
+  const [fStorage, setFStorage] = useState("");
+  const [fCondition, setFCondition] = useState("İkinci El - Temiz");
+  const [fWarranty, setFWarranty] = useState("Yok");
+  const [fTurnaround, setFTurnaround] = useState("");
+  const [fPartQuality, setFPartQuality] = useState("");
+  const [fCity, setFCity] = useState("İstanbul");
+  const [fDistrict, setFDistrict] = useState("");
+  const [fPhone, setFPhone] = useState("");
+  const [fDesc, setFDesc] = useState("");
+  const [fImages, setFImages] = useState<string[]>([]);
+  const [fSwap, setFSwap] = useState(false);
+  const [fFeatured, setFFeatured] = useState(false);
+  const [kvkkAccepted, setKvkkAccepted] = useState(false);
 
-  function handleFormCategoryChange(nextCat: Category) {
-    setFCat(nextCat);
-    if (nextCat === "telefon") {
-      const b = PHONE_BRANDS[0] ?? "Apple";
-      const models = PHONE_BRAND_MODELS[b] ?? ["Diğer"];
-      setFBrand(b);
-      setFModel(models[0] ?? "");
-    } else {
-      setFBrand("");
-      setFModel("");
+  // Auth formu
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+
+  const applySessionUser = useCallback(async (user: User | null) => {
+    setCurrentUser(user);
+    if (!user) {
+      setCanAccessWholesale(false);
+      return;
     }
-  }
+    const role =
+      (user.app_metadata?.role as string | undefined) ||
+      (user.user_metadata?.role as string | undefined);
+    setCanAccessWholesale(role === "admin" || role === "wholesale");
+  }, []);
 
-  function handleFormBrandChange(nextBrand: string) {
-    setFBrand(nextBrand);
-    const models = PHONE_BRAND_MODELS[nextBrand] ?? ["Diğer"];
-    setFModel(models[0] ?? "");
-  }
+  const fetchListings = useCallback(async () => {
+    setLoading(true);
+    setPageError(null);
+    try {
+      const { data, error } = await supabase
+        .from("listings")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setPageError(error.message || "İlanlar yüklenemedi.");
+        setListings([]);
+        return;
+      }
+      setListings((data as Listing[]) ?? []);
+    } catch {
+      setPageError("İlan verisine bağlanırken beklenmeyen bir hata oluştu.");
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setListings(JSON.parse(saved));
-      const savedUser = localStorage.getItem(USER_KEY);
-      if (savedUser) setCurrentUser(JSON.parse(savedUser));
-      const draftRaw = localStorage.getItem(DRAFT_KEY);
-      if (draftRaw) {
-        const d = JSON.parse(draftRaw);
-        if (d.fCat) setFCat(d.fCat);
-        if (d.fBrand) setFBrand(d.fBrand);
-        if (d.fModel) setFModel(d.fModel);
-        if (d.fPrice) setFPrice(d.fPrice);
-        if (d.fCity) setFCity(d.fCity);
-        if (d.fDistrict) setFDistrict(d.fDistrict);
-        if (d.fStorage) setFStorage(d.fStorage);
-        if (d.fBattery) setFBattery(d.fBattery);
-        if (d.fCondition) setFCondition(d.fCondition);
-        if (d.fWarranty) setFWarranty(d.fWarranty);
-        if (d.fTurnaround) setFTurnaround(d.fTurnaround);
-        if (d.fPartQuality) setFPartQuality(d.fPartQuality);
-        if (typeof d.fSwap === "boolean") setFSwap(d.fSwap);
-        if (d.fPhone) setFPhone(d.fPhone);
-        if (d.fDesc) setFDesc(d.fDesc);
-        if (Array.isArray(d.fImages)) setFImages(d.fImages.slice(0, 4));
-      }
-    } catch {}
-    if (new URLSearchParams(window.location.search).get("admin") === "1") {
-      setAdminOpen(true);
-    }
-
     let active = true;
-    const loadRemoteListings = async () => {
+    void fetchListings();
+
+    const syncSession = async () => {
       try {
-        const { data, error } = await supabase
-          .from("listings")
-          .select("*")
-          .order("id", { ascending: false });
-
-        if (!active || error || !Array.isArray(data) || data.length === 0) return;
-
-        const mapped: Listing[] = data.map((row: Record<string, unknown>) => ({
-          id: Number(row.id ?? Date.now() % 100000),
-          category: (row.category as Category) || "telefon",
-          brand: String(row.brand ?? "Diğer"),
-          model: String(row.model ?? ""),
-          price: Number(row.price ?? 0),
-          city: String(row.city ?? "İstanbul"),
-          district: String(row.district ?? "Merkez"),
-          featured: Boolean(row.featured ?? false),
-          status: (row.status as Status) || "pending",
-          color: String(row.color ?? "#4c1d95"),
-          images: Array.isArray(row.images) ? (row.images as string[]) : undefined,
-          storage: row.storage ? String(row.storage) : undefined,
-          battery: row.battery ? String(row.battery) : undefined,
-          condition: row.condition ? String(row.condition) : undefined,
-          warranty: row.warranty ? String(row.warranty) : undefined,
-          turnaround: row.turnaround ? String(row.turnaround) : undefined,
-          partQuality: row.part_quality ? String(row.part_quality) : row.partQuality ? String(row.partQuality) : undefined,
-          swap: typeof row.swap === "boolean" ? row.swap : false,
-          phone: row.phone ? String(row.phone) : undefined,
-        }));
-
-        setListings(mapped);
-      } catch {}
+        const { data } = await supabase.auth.getSession();
+        if (active) {
+          await applySessionUser(data.session?.user ?? null);
+        }
+      } catch {
+        // Oturum okunamazsa anonim vitrin açık kalır
+      }
     };
-    loadRemoteListings();
+    void syncSession();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!active) return;
+        void applySessionUser(session?.user ?? null);
+      }
+    );
 
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
+  }, [applySessionUser, fetchListings]);
+
+  const resetForm = useCallback((defaultBrand = "", defaultModel = "") => {
+    setFCat("phone");
+    setFBrand(defaultBrand);
+    setFModel(defaultModel);
+    setFPrice("");
+    setFBattery("");
+    setFStorage("");
+    setFCondition("İkinci El - Temiz");
+    setFWarranty("Yok");
+    setFTurnaround("");
+    setFPartQuality("");
+    setFCity("İstanbul");
+    setFDistrict("");
+    setFPhone("");
+    setFDesc("");
+    setFImages([]);
+    setFSwap(false);
+    setFFeatured(false);
+    setKvkkAccepted(false);
+    setFormError(null);
+    setDraftSavedAt(null);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    const checkUserAndWholesale = async (userId: string, email?: string) => {
-      try {
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("full_name, account_type, is_wholesale_approved, is_admin")
-          .eq("id", userId)
-          .maybeSingle();
-
-        if (!active) return;
-
-        const accType = (prof?.account_type as AccountType) || "bireysel";
-        const approvedWholesale = Boolean(
-          prof?.is_admin ||
-            (prof?.is_wholesale_approved && ["magaza", "servis", "toptanci"].includes(accType))
-        );
-        const displayName =
-          prof?.full_name || (email ? email.split("@")[0] : "") || "Üye";
-
-        const user = { name: displayName, type: accType };
-        setCurrentUser(user);
-        setCanAccessWholesale(approvedWholesale);
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
-      } catch {
-        if (!active) return;
-        setCanAccessWholesale(false);
+  const openCreateModal = useCallback(() => {
+    setFormError(null);
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw) as Partial<{
+          fCat: Category;
+          fBrand: string;
+          fModel: string;
+          fPrice: string;
+          fCity: string;
+          fDistrict: string;
+          fPhone: string;
+          fDesc: string;
+        }>;
+        if (draft.fCat) setFCat(draft.fCat);
+        if (draft.fBrand) setFBrand(draft.fBrand);
+        if (draft.fModel) setFModel(draft.fModel);
+        if (draft.fPrice) setFPrice(draft.fPrice);
+        if (draft.fCity) setFCity(draft.fCity);
+        if (draft.fDistrict) setFDistrict(draft.fDistrict);
+        if (draft.fPhone) setFPhone(draft.fPhone);
+        if (draft.fDesc) setFDesc(draft.fDesc);
       }
-    };
-
-      const syncSession = async () => {
-        try {
-          const { data } = await supabase.auth.getSession();
-          if (active && data.session?.user) {
-            await applySessionUser(data.session.user);
-          }
-        } catch {
-          // ignore session sync error
-        }
-      };
-      void syncSession();
-      return () => {
-        active = false;
-        listener.subscription.unsubscribe();
-      };
+    } catch {
+      // Taslak okunamazsa boş form açılır
+    }
+    setModal("create");
   }, []);
 
-  useEffect(() => {
+  const saveDraft = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
-    } catch {}
-  }, [listings]);
-
-  useEffect(() => {
-    if (modal !== "ilan") return;
-    const hasContent =
-      fBrand.trim() || fModel.trim() || fPrice.trim() || fDesc.trim() || fPhone.trim() || fImages.length > 0;
-    if (!hasContent) return;
-    try {
-      localStorage.setItem(
-        DRAFT_KEY,
+      window.localStorage.setItem(
+        DRAFT_STORAGE_KEY,
         JSON.stringify({
           fCat,
           fBrand,
@@ -332,961 +221,717 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
           fPrice,
           fCity,
           fDistrict,
-          fStorage,
-          fBattery,
-          fCondition,
-          fWarranty,
-          fTurnaround,
-          fPartQuality,
-          fSwap,
           fPhone,
           fDesc,
-          fImages,
         })
       );
-      setDraftSavedAt(new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }));
-    } catch {}
-  }, [
-    modal,
-    fCat,
-    fBrand,
-    fModel,
-    fPrice,
-    fCity,
-    fDistrict,
-    fStorage,
-    fBattery,
-    fCondition,
-    fWarranty,
-    fTurnaround,
-    fPartQuality,
-    fSwap,
-    fPhone,
-    fDesc,
-    fImages,
-  ]);
-
-  const approvedInTab = useMemo(
-    () => listings.filter((l) => l.status === "approved" && l.category === activeTab),
-    [listings, activeTab]
-  );
-
-  const brandOptions = useMemo(() => {
-    const map: Record<string, { key: string; label: string; count: number }> = {};
-    for (const l of approvedInTab) {
-      const key = normalizeBrandKey(l.brand);
-      if (!key) continue;
-      if (!map[key]) {
-        const canonical = PHONE_BRANDS.find((b) => normalizeBrandKey(b) === key) ?? l.brand.trim();
-        map[key] = { key, label: canonical, count: 0 };
-      }
-      map[key].count += 1;
+      setDraftSavedAt(new Date().toLocaleTimeString("tr-TR"));
+    } catch {
+      setFormError("Taslak kaydedilemedi.");
     }
-    return Object.values(map)(a, b) => Number(isPlusListing(b)) - Number(isPlusListing(a)) => a.label.localeCompare(b.label, "tr-TR"));
-  }, [approvedInTab]);
+  };
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("tr-TR");
-    const minP = Number(minPrice || 0);
-    const maxP = Number(maxPrice || Infinity);
-
-    const list = approvedInTab.filter((l) => {
-      if (onlyZeroCondition && String((item as any).condition || '').toLowerCase() !== 'sıfır') return false;
-      if (selectedBrandKey && normalizeBrandKey(l.brand) !== selectedBrandKey) return false;
-      if (city && l.city !== city) return false;
-      if (district && l.district !== district) return false;
-      if (l.price < minP || l.price > maxP) return false;
-      if (q && !`${l.brand} ${l.model} ${l.city} ${l.district}`.toLocaleLowerCase("tr-TR").includes(q)) return false;
-      return true;
-    });
-
-    if (sort === "featured") list.sort((a, b) => Number(b.featured) - Number(a.featured) || b.id - a.id);
-    if (sort === "priceAsc") list.sort((a, b) => a.price - b.price);
-    if (sort === "priceDesc") list.sort((a, b) => b.price - a.price);
-    return list;
-  }, [approvedInTab, selectedBrandKey, city, district, minPrice, maxPrice, search, sort]);
-
-  const pendingListings = useMemo(() => listings.filter((l) => l.status === "pending"), [listings]);
-
-  function switchTab(tab: Category) {
-    setActiveTab(tab);
-    setSelectedBrandKey("");
-  }
-
-  function onFilterCityChange(val: string) {
-    setCity(val);
-    setDistrict("");
-  }
-
-  function onFormCityChange(val: string) {
-    setFCity(val);
-    setFDistrict((LOCATIONS[val] || ["Merkez"])[0]);
-  }
-
-  async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (files.length === 0) return;
-
-    const remaining = 4 - fImages.length;
-    if (remaining <= 0) {
-      setFormError("En fazla 4 fotoğraf ekleyebilirsiniz.");
-      return;
-    }
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
     setFormError(null);
     setPhotoBusy(true);
-    const added: string[] = [];
-
     try {
-      for (const file of files.slice(0, remaining)) {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files)) {
         if (!file.type.startsWith("image/")) {
-          setFormError("Yalnızca görsel dosyaları (JPG, PNG, WEBP) yükleyebilirsiniz.");
+          setFormError("Lütfen yalnızca görsel dosyası seçin.");
           continue;
         }
-        if (file.size > MAX_IMAGE_BYTES) {
-          setFormError(`"${file.name}" 5 MB sınırını aşıyor.`);
+        const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: upErr } = await supabase.storage
+          .from("listings")
+          .upload(safeName, file, { upsert: false });
+
+        if (upErr) {
+          setFormError(upErr.message || "Fotoğraf yüklenemedi.");
           continue;
         }
-        const compressed = await compressImage(file);
-        added.push(compressed);
+        const { data: pub } = supabase.storage
+          .from("listings")
+          .getPublicUrl(safeName);
+        if (pub?.publicUrl) {
+          uploaded.push(pub.publicUrl);
+        }
       }
-      if (added.length > 0) {
-        setFImages((prev) => [...prev, ...added].slice(0, 4));
+      if (uploaded.length > 0) {
+        setFImages((prev) => [...prev, ...uploaded].slice(0, 6));
       }
-    } catch {
-      setFormError("Fotoğraf işlenirken bir sorun oluştu. Farklı bir görsel deneyin.");
     } finally {
       setPhotoBusy(false);
+      e.target.value = "";
     }
-  }
+  };
 
-  function setCoverPhoto(index: number) {
-    if (index <= 0 || index >= fImages.length) return;
-    setFImages((prev) => {
-      const next = [...prev];
-      const [picked] = next.splice(index, 1);
-      next.unshift(picked);
-      return next;
-    });
-  }
-
-  function movePhoto(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= fImages.length) return;
-    setFImages((prev) => {
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  }
-
-  function clearDraft() {
-    if (fCat === "telefon") {
-      setFBrand(defaultBrand);
-      setFModel(defaultModel);
-    } else {
-      setFBrand("");
-      setFModel("");
-    }
-    setFPrice("");
-    setFBattery("");
-    setFPhone("");
-    setFDesc("");
-    setFImages([]);
-    setFSwap(false);
-    setFFeatured(false);
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setFormError(null);
-    setDraftSavedAt(null);
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {}
-  }
 
-  function resetFilters() {
-    setSelectedBrandKey("");
+    if (!currentUser) {
+      setFormError("İlan yayınlamak için giriş yapmalısınız.");
+      return;
+    }
+    if (!kvkkAccepted) {
+      setFormError("Devam etmek için KVKK aydınlatma metnini onaylayın.");
+      return;
+    }
+    if (!fBrand.trim() || !fModel.trim()) {
+      setFormError("Marka ve model alanları zorunludur.");
+      return;
+    }
+    const numericPrice = Number(fPrice);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setFormError("Geçerli bir fiyat girin.");
+      return;
+    }
+    if (!fDesc.trim() || fDesc.trim().length < 10) {
+      setFormError("Açıklama en az 10 karakter olmalıdır.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        title: `${fBrand.trim()} ${fModel.trim()}`,
+        brand: fBrand.trim(),
+        model: fModel.trim(),
+        category: fCat,
+        price: numericPrice,
+        battery_health: fBattery ? Number(fBattery) : null,
+        storage: fStorage.trim() || null,
+        condition: fCondition,
+        warranty: fWarranty,
+        city: fCity.trim() || "İstanbul",
+        district: fDistrict.trim() || "Merkez",
+        phone: fPhone.trim() || null,
+        description: [
+          fDesc.trim(),
+          fTurnaround.trim() ? `Teslim Süresi: ${fTurnaround.trim()}` : "",
+          fPartQuality.trim() ? `Parça Kalitesi: ${fPartQuality.trim()}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        images: fImages,
+        swap_allowed: fSwap,
+        is_featured: fFeatured,
+        status: "pending",
+        user_id: currentUser.id,
+      };
+
+      const { data, error } = await supabase
+        .from("listings")
+        .insert(payload)
+        .select("*")
+        .single();
+
+      if (error) {
+        setFormError(error.message || "İlan kaydedilemedi.");
+        return;
+      }
+
+      if (data) {
+        setListings((prev) => [data as Listing, ...prev]);
+      }
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      resetForm();
+      setModal(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+      if (error) {
+        setFormError(error.message || "Giriş başarısız.");
+        return;
+      }
+      setAuthPassword("");
+      setModal(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setAdminOpen(false);
+  };
+
+  const clearFilters = () => {
+    setActiveTab("all");
+    setSelectedBrandKey("all");
     setSearch("");
     setCity("");
     setDistrict("");
     setMinPrice("");
     setMaxPrice("");
-    setSort("featured");
-  }
-
-  async function handleCreateListing(e: React.FormEvent) {
-    e.preventDefault();
-    setFormError(null);
-
-    const brand = fBrand.trim();
-    const model = fModel.trim();
-    const price = Number(fPrice);
-    const phoneDigits = normalizePhone(fPhone);
-    const batteryNum = Number(fBattery.replace("%", "").trim());
-
-    if (brand.length < 2) {
-      setFormError("Marka veya hizmet adı en az 2 karakter olmalıdır.");
-      return;
-    }
-    if (model.length < 2) {
-      setFormError("Model veya kısa başlık en az 2 karakter olmalıdır.");
-      return;
-    }
-    if (!Number.isFinite(price) || price < 50) {
-      setFormError("Geçerli bir fiyat girin (en az 50 TL).");
-      return;
-    }
-    if (fCat === "telefon" && fBattery.trim() !== "" && (!Number.isFinite(batteryNum) || batteryNum < 1 || batteryNum > 100)) {
-      setFormError("Pil sağlığı 1 ile 100 arasında olmalıdır.");
-      return;
-    }
-    if (phoneDigits && !/^05\d{9}$/.test(phoneDigits)) {
-      setFormError("İletişim telefonu 05xx xxx xx xx formatında olmalıdır.");
-      return;
-    }
-    if (fDesc.trim().length > 0 && fDesc.trim().length < 10) {
-      setFormError("Açıklama yazacaksanız en az 10 karakter girin.");
-      return;
-    }
-
-    const sellerLabel =
-      currentUser?.type === "magaza"
-        ? "Onaylı Mağaza"
-        : currentUser?.type === "servis"
-        ? "Onaylı Servis"
-        : currentUser?.type === "toptanci"
-        ? "Onaylı Toptancı"
-        : "Bireysel";
-
-    const newItem: Listing = {
-      id: Date.now() % 100000,
-      category: fCat,
-      brand,
-      model,
-      price: Math.round(price),
-      city: fCity,
-      district: fDistrict,
-      featured: false,
-      status: "pending",
-      color: "#4c1d95",
-      images: fImages,
-      storage: fCat === "telefon" ? fStorage : undefined,
-      battery: fCat === "telefon" && fBattery.trim() ? `%${batteryNum}` : undefined,
-      condition: fCat !== "tamir" ? fCondition : undefined,
-      warranty: fCat === "telefon" ? fWarranty : undefined,
-      turnaround: fCat === "tamir" ? fTurnaround : undefined,
-      partQuality: fCat === "tamir" ? fPartQuality : undefined,
-      swap: fCat !== "tamir" ? fSwap : false,
-      phone: phoneDigits ? formatPhone(phoneDigits) : undefined,
-    };
-
-    setSubmitting(true);
-    try {
-      const { error } = await supabase.from("listings").insert({
-        category: newItem.category,
-        brand: newItem.brand,
-        model: newItem.model,
-        price: newItem.price,
-        city: newItem.city,
-        district: newItem.district,
-        featured: newItem.featured,
-        status: newItem.status,
-        color: newItem.color,
-        images: newItem.images ?? [],
-        storage: newItem.storage ?? null,
-        battery: newItem.battery ?? null,
-        condition: newItem.condition ?? null,
-        warranty: newItem.warranty ?? null,
-        turnaround: newItem.turnaround ?? null,
-        part_quality: newItem.partQuality ?? null,
-        swap: Boolean(newItem.swap),
-        phone: newItem.phone ?? null,
-      });
-
-      if (error) {
-        setFormError(`Supabase kayıt hatası: ${error.message}`);
-        return;
-      }
-
-      setListings((prev) => [newItem, ...prev]);
-      clearDraft();
-      setModal(null);
-      alert(
-        fFeatured
-          ? "CEPİO ONAY SÜRECİ BAŞLADI. Vitrin/Öne Çıkan talebi için onay sonrası paket ekranını kullanabilirsiniz."
-          : "CEPİO ONAY SÜRECİ BAŞLADI."
-      );
-    } catch {
-      setFormError("Sunucuya bağlanırken bir hata oluştu. Lütfen tekrar deneyin.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleLogout() {
-    try {
-      await supabase.auth.signOut();
-    } catch {}
-    setCurrentUser(null);
-    setCanAccessWholesale(false);
-    localStorage.removeItem(USER_KEY);
-  }
-
-  async function reviewListing(id: number, status: Status) {
-    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
-    try {
-      await supabase.from("listings").update({ status }).eq("id", id);
-    } catch {}
-  }
-
-  function openAdminPrompt() {
-    if (window.prompt("Yönetici kodu (demo: cepio):") === "cepio") {
-      setAdminOpen(true);
-    }
-  }
-
-  const pageTitles: Record<Category, string> = {
-    telefon: "{activeTab === "plus" ? "Plus Vitrin (Öne Çıkanlar)" : "Kategori Vitrini"}",
-    aksesuar: "Aksesuar Vitrini",
-    giyilebilir: "Giyilebilir Teknoloji Vitrini",
-    tamir: "Tamir & Teknik Servis Vitrini",
+    setSort("newest");
+    setOnlyZeroCondition(false);
   };
+
+  const brandOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of listings) {
+      const key = (item.brand || "Diğer").trim();
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return Array.from(map.entries()).map(([key, count]) => ({
+      key,
+      label: key,
+      count,
+    }));
+  }, [listings]);
+
+  const filteredListings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const minP = minPrice ? Number(minPrice) : null;
+    const maxP = maxPrice ? Number(maxPrice) : null;
+
+    const list = listings.filter((item) => {
+      if (activeTab === "plus" && !item.is_featured) return false;
+      if (
+        activeTab !== "all" &&
+        activeTab !== "plus" &&
+        item.category !== activeTab
+      ) {
+        return false;
+      }
+      if (onlyZeroCondition && item.condition !== "Sıfır / Kapalı Kutu") {
+        return false;
+      }
+      if (
+        selectedBrandKey !== "all" &&
+        item.brand.toLowerCase() !== selectedBrandKey.toLowerCase()
+      ) {
+        return false;
+      }
+      if (city && item.city.toLowerCase() !== city.toLowerCase()) return false;
+      if (
+        district &&
+        !item.district.toLowerCase().includes(district.toLowerCase())
+      ) {
+        return false;
+      }
+      if (minP !== null && Number.isFinite(minP) && item.price < minP) {
+        return false;
+      }
+      if (maxP !== null && Number.isFinite(maxP) && item.price > maxP) {
+        return false;
+      }
+      if (q) {
+        const hay =
+          `${item.title} ${item.brand} ${item.model} ${item.city} ${item.district} ${item.description}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sort === "price_asc") {
+      return [...list].sort((a, b) => a.price - b.price);
+    }
+    if (sort === "price_desc") {
+      return [...list].sort((a, b) => b.price - a.price);
+    }
+    return list;
+  }, [
+    listings,
+    activeTab,
+    onlyZeroCondition,
+    selectedBrandKey,
+    city,
+    district,
+    minPrice,
+    maxPrice,
+    search,
+    sort,
+  ]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <header className="bg-white border-b border-indigo-100 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => switchTab("telefon")}
-              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-4 py-1.5 text-base tracking-wide shadow-sm whitespace-nowrap"
-            >
-              CEPIO
-            </button>
-            <div className="leading-tight hidden xl:block whitespace-nowrap">
-              <div className="text-xs font-bold text-slate-900">Onaylı İkinci El Cep Vitrini</div>
-              <div className="text-[11px] text-indigo-600 font-medium">cepio.net</div>
-            </div>
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="text-left text-xl font-bold tracking-tight text-slate-900"
+          >
+            CEPIO
+          </button>
+
+          <div className="flex flex-1 items-center gap-2 max-w-xl">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Model, marka veya ilçe ara..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
+            />
           </div>
 
-          <nav className="flex flex-wrap lg:flex-nowrap items-center justify-center gap-1 text-xs font-semibold">
-            {(["telefon", "aksesuar", "giyilebilir", "tamir"] as Category[]).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => switchTab(tab)}
-                className={`px-2.5 py-1.5 rounded-lg transition whitespace-nowrap ${
-                  activeTab === tab ? "bg-[#6366F1] text-white" : "bg-slate-100 hover:bg-indigo-50 text-slate-700"
-                }`}
-              >
-                {tab === "telefon"
-                  ? "Telefonlar"
-                  : tab === "aksesuar"
-                  ? "Aksesuarlar"
-                  : tab === "giyilebilir"
-                  ? "Giyilebilir Teknoloji"
-                  : "Tamir / Servis"}
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              İlan Ver
+            </button>
 
-            {canAccessWholesale && (
-              <a
-                href="/toptan"
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold transition whitespace-nowrap"
-              >
-                Toptan B2B
-              </a>
-            )}
-          </nav>
-
-          <div className="flex items-center gap-1.5 text-xs font-semibold shrink-0 whitespace-nowrap">
             {currentUser ? (
               <>
-                <span
-                  title={currentUser.name}
-                  className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 font-bold max-w-[120px] truncate"
+                {canAccessWholesale && (
+                  <button
+                    type="button"
+                    onClick={() => setAdminOpen((v) => !v)}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+                  >
+                    Panel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
                 >
-                  {currentUser.name.split("@")[0]}
-                </span>
-                <button onClick={handleLogout} className="px-1.5 py-1.5 text-slate-500 hover:text-rose-600">
                   Çıkış
                 </button>
               </>
             ) : (
-              <>
-                <button onClick={() => setModal("auth")} className="px-2 py-1.5 text-slate-700 hover:text-[#7C3AED]">
-                  Giriş Yap
-                </button>
-                <span className="text-slate-300">|</span>
-                <button onClick={() => setModal("auth")} className="px-2 py-1.5 text-slate-700 hover:text-[#7C3AED]">
-                  Hesap Aç
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setModal("auth");
+                }}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+              >
+                Giriş
+              </button>
             )}
-            <button
-              onClick={() => {
-                setFormError(null);
-                setModal("ilan");
-              }}
-              className="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-extrabold tracking-wide shadow-sm whitespace-nowrap"
-            >
-              ÜCRETSİZ İLAN VER
-            </button>
           </div>
         </div>
+
+        <nav className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 pb-3">
+          {(
+            [
+              ["all", "Tümü"],
+              ["plus", CATEGORY_LABELS.plus],
+              ["phone", CATEGORY_LABELS.phone],
+              ["tablet", CATEGORY_LABELS.tablet],
+              ["accessory", CATEGORY_LABELS.accessory],
+              ["repair", CATEGORY_LABELS.repair],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActiveTab(key)}
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium ${
+                activeTab === key
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      {showAd && (
-        <div className="max-w-7xl w-full mx-auto px-4 pt-4">
-          <div className="rounded-xl border border-dashed border-indigo-300 bg-gradient-to-r from-[#312E81] via-[#4C1D95] to-[#312E81] text-white px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-widest text-indigo-200 font-bold mb-1">Sponsorlu Reklam Alanı</div>
-              <div className="text-base sm:text-lg font-extrabold">Markanız veya Mağazanız Burada Yer Alsın</div>
-              <div className="text-xs text-indigo-100/90">81 ilde ikinci el telefon ve teknik servis kitlesine ulaşın.</div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button onClick={() => setModal("paket")} className="px-4 py-2 rounded-lg bg-white text-[#4C1D95] text-xs font-extrabold">Reklam Ver</button>
-              <button onClick={() => setShowAd(false)} className="text-[11px] text-indigo-200 hover:text-white underline ml-2">Reklamı Kapat ▲</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+        <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <select
+            value={selectedBrandKey}
+            onChange={(e) => setSelectedBrandKey(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="all">Tüm Markalar</option>
+            {brandOptions.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.label} ({b.count})
+              </option>
+            ))}
+          </select>
 
-      <main className="max-w-7xl w-full mx-auto px-4 py-5 flex-1 flex flex-col md:flex-row items-start">
-        <aside className="w-full md:w-64 shrink-0 bg-white border border-slate-200 md:border-y-0 md:border-l-0 md:border-r md:border-slate-300 md:rounded-none md:bg-transparent md:pr-5 md:mr-5 rounded-xl p-4 md:p-0 space-y-4 mb-5 md:mb-0">
-          <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Marka / Model Ara</label>
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Şehir"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          />
+
+          <input
+            type="number"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+            placeholder="Min TL"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          />
+
+          <input
+            type="number"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+            placeholder="Max TL"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          />
+
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortKey)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="newest">En Yeni</option>
+            <option value="price_asc">Fiyat: Düşükten Yükseğe</option>
+            <option value="price_desc">Fiyat: Yüksekten Düşüğe</option>
+          </select>
+        </section>
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+          <label className="flex items-center gap-2">
             <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Örn: iPhone 15, Watch Ultra..."
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
+              type="checkbox"
+              checked={onlyZeroCondition}
+              onChange={(e) => setOnlyZeroCondition(e.target.checked)}
             />
+            Sadece sıfır / kapalı kutu
+          </label>
+          <span>{filteredListings.length} ilan bulundu</span>
+        </div>
+
+        {pageError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {pageError}
           </div>
+        )}
 
-          <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Sıralama</label>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as "featured" | "priceAsc" | "priceDesc")}
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            >
-              <option value="featured">Vitrin / Öne Çıkan</option>
-              <option value="priceAsc">Fiyat: Düşükten Yükseğe</option>
-              <option value="priceDesc">Fiyat: Yüksekten Düşüğe</option>
-            </select>
-          </div>
-            <div className="mt-3 pt-3 border-t border-slate-200">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={onlyZeroCondition}
-                  onChange={(e) => setOnlyZeroCondition(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                Sıfır Ürün
-              </label>
-            </div>
-
-          <div>
-            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Markalar</div>
-            <div className="bg-white border border-slate-200 rounded-xl p-2 space-y-1 max-h-60 overflow-y-auto">
-              <button
-                onClick={() => setSelectedBrandKey("")}
-                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
-                  selectedBrandKey === "" ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
-                }`}
-              >
-                <span>Tümü</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{approvedInTab.length}</span>
-              </button>
-              {brandOptions.map((b) => (
-                <button
-                  key={b.key}
-                  onClick={() => setSelectedBrandKey(b.key)}
-                  className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
-                    selectedBrandKey === b.key ? "bg-indigo-100 text-[#4C1D95] font-bold" : "text-slate-700 hover:bg-indigo-50/70"
-                  }`}
-                >
-                  <span className="truncate">{b.label}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{b.count}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-extrabold text-slate-900 mb-1">İL</label>
-              <select value={city} onChange={(e) => onFilterCityChange(e.target.value)} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                <option value="">Tüm Türkiye (81 İl)</option>
-                {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-extrabold text-slate-900 mb-1">İLÇE</label>
-              <select value={district} disabled={!city} onChange={(e) => setDistrict(e.target.value)} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:bg-slate-200">
-                <option value="">Tüm İlçeler</option>
-                {(LOCATIONS[city] || []).map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">Fiyat Aralığı (TL)</div>
-            <div className="grid grid-cols-2 gap-2">
-              <input value={minPrice} onChange={(e) => setMinPrice(e.target.value)} type="number" placeholder="Min TL" className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
-              <input value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} type="number" placeholder="Max TL" className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
-            </div>
-          </div>
-
-          <button onClick={resetFilters} className="w-full py-2 text-xs font-bold text-indigo-700 bg-white border border-indigo-200 hover:bg-indigo-50 rounded-lg">
-            Filtreleri Sıfırla
-          </button>
-        </aside>
-
-        <section className="flex-1 w-full space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-extrabold text-slate-900">{pageTitles[activeTab]}</h1>
-              <span className="text-[11px] bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">
-                {filtered.length} ilan
-              </span>
-            </div>
-            <button onClick={() => setModal("paket")} className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-violet-100 text-violet-900 border border-violet-300">
-              ★ Vitrine İlan Ver
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
-            {filtered.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setSelectedListing(item)}
-                className="group text-left bg-white border border-slate-200 hover:border-[#7C3AED] rounded-lg overflow-hidden transition shadow-sm"
-              >
-                <div className="h-24 flex items-center justify-center text-white font-bold text-[11px] text-center relative overflow-hidden" style={{ background: item.color }}>
-                  {item.featured && (
-                    <span className="absolute top-1 left-1 z-10 bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">
-                      VİTRİN
-                    </span>
-                  )}
-                  {item.images && item.images.length > 0 ? (
-                    <img src={item.images[0]} alt={item.model} className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{item.brand}</span>
-                  )}
-                </div>
-                <div className="px-2 py-1.5 space-y-0.5">
-                  <div className="text-[11px] font-semibold text-slate-800 group-hover:text-[#7C3AED] truncate">{shortTitle(item.brand, item.model)}</div>
-                  <div className="text-[11px] font-extrabold text-[#7C3AED]">{item.price.toLocaleString("tr-TR")} TL</div>
-                  <div className="text-[10px] text-slate-500 truncate">{item.city}</div>
-                </div>
-              </button>
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white"
+              />
             ))}
           </div>
-        </section>
+        ) : filteredListings.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+            <p className="text-slate-600">Filtrelere uygun ilan bulunamadı.</p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+            >
+              Filtreleri Temizle
+            </button>
+          </div>
+        ) : (
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {filteredListings.map((item) => (
+              <article
+                key={item.id}
+                onClick={() => {
+                  setSelectedListing(item);
+                  setModal("detail");
+                }}
+                className="cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-400"
+              >
+                <div className="aspect-[4/3] w-full bg-slate-100">
+                  {item.images?.[0] ? (
+                    <img
+                      src={item.images[0]}
+                      alt={item.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                      Görsel yok
+                    </div>
+                  )}
+                </div>
+                <div className="p-4">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500">
+                      {CATEGORY_LABELS[item.category] ?? item.category}
+                    </span>
+                    {item.is_featured && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                        Plus
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="line-clamp-1 font-semibold text-slate-900">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-base font-bold text-slate-900">
+                    {Number(item.price).toLocaleString("tr-TR")} TL
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {item.city} / {item.district}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {adminOpen && canAccessWholesale && (
+          <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+            <h2 className="text-base font-semibold">Yönetim Özeti</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Toplam kayıtlı ilan: {listings.length}
+            </p>
+          </section>
+        )}
       </main>
 
-      {adminOpen && (
-        <section className="max-w-7xl w-full mx-auto px-4 pb-8">
-          <div className="bg-[#1E1B4B] text-white rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
+      {modal === "detail" && selectedListing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-extrabold">CEPIO Yönetici Onay Paneli</h2>
-                <p className="text-xs text-indigo-200">Onaylanan ilan vitrine düşer.</p>
-              </div>
-              <button onClick={() => setAdminOpen(false)} className="text-xs px-3 py-1.5 rounded-lg bg-indigo-900">Paneli Kapat</button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {pendingListings.length === 0 ? (
-                <div className="text-xs text-indigo-200">Bekleyen ilan yok.</div>
-              ) : (
-                pendingListings.map((p) => (
-                  <div key={p.id} className="bg-indigo-950 rounded-lg p-3 flex items-center justify-between gap-3">
-                    <div className="text-xs">
-                      <div className="font-bold">{p.brand} {p.model} ({p.category})</div>
-                      <div className="text-indigo-200">{p.city} / {p.district} • {p.price.toLocaleString("tr-TR")} TL</div>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button onClick={() => reviewListing(p.id, "approved")} className="px-2.5 py-1 rounded bg-emerald-400 text-slate-950 font-bold text-xs">Onayla</button>
-                      <button onClick={() => reviewListing(p.id, "rejected")} className="px-2.5 py-1 rounded bg-rose-500 text-white font-bold text-xs">Reddet</button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <footer className="bg-white border-t border-indigo-100 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <div>Cepio, ilanları beyan ve görsel kontrolüyle yayına alır; teslim güvenliği alıcı-satıcı arasındadır.</div>
-          <div className="flex items-center gap-4">
-            <a href="/kvkk" className="text-slate-500 hover:text-[#7C3AED] underline">KVKK Aydınlatma Metni</a>
-            <button onClick={openAdminPrompt} className="text-slate-400 hover:text-[#7C3AED] underline">Yönetici Girişi</button>
-          </div>
-        </div>
-      </footer>
-
-      {selectedListing && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full overflow-hidden shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="h-44 flex items-center justify-center text-white font-extrabold text-xl relative" style={{ background: selectedListing.color }}>
-              <button onClick={() => setSelectedListing(null)} className="absolute top-3 right-3 z-10 bg-black/40 text-white w-7 h-7 rounded-full text-xs">✕</button>
-              {selectedListing.images && selectedListing.images.length > 0 ? (
-                <img src={selectedListing.images[0]} alt={selectedListing.model} className="w-full h-full object-cover" />
-              ) : (
-                selectedListing.brand
-              )}
-            </div>
-            {selectedListing.images && selectedListing.images.length > 1 && (
-              <div className="flex gap-1.5 p-2 bg-slate-100 overflow-x-auto">
-                {selectedListing.images.map((src, i) => (
-                  <img key={i} src={src} alt="" className="w-12 h-12 rounded object-cover border" />
-                ))}
-              </div>
-            )}
-            <div className="p-5 space-y-3">
-              <h3 className="font-extrabold text-base">{selectedListing.brand} {selectedListing.model}</h3>
-              <div className="text-2xl font-extrabold text-[#7C3AED]">{selectedListing.price.toLocaleString("tr-TR")} TL</div>
-              <div className="grid grid-cols-2 gap-2 text-xs bg-indigo-50/60 p-3 rounded-lg border border-indigo-100">
-                <div><span className="text-slate-500 block">Konum</span><strong>{selectedListing.city} / {selectedListing.district}</strong></div>
-                <div><span className="text-slate-500 block">Satıcı</span><strong>{selectedListing.seller}</strong></div>
-                {selectedListing.storage && <div><span className="text-slate-500 block">Hafıza</span><strong>{selectedListing.storage}</strong></div>}
-                {selectedListing.battery && <div><span className="text-slate-500 block">Pil Sağlığı</span><strong>{selectedListing.battery}</strong></div>}
-                {selectedListing.condition && <div><span className="text-slate-500 block">Kozmetik</span><strong>{selectedListing.condition}</strong></div>}
-                {selectedListing.warranty && <div><span className="text-slate-500 block">Garanti / Fatura</span><strong>{selectedListing.warranty}</strong></div>}
-                {selectedListing.turnaround && <div><span className="text-slate-500 block">İşlem Süresi</span><strong>{selectedListing.turnaround}</strong></div>}
-                {selectedListing.partQuality && <div><span className="text-slate-500 block">Parça Kalitesi</span><strong>{selectedListing.partQuality}</strong></div>}
-                {selectedListing.phone && <div className="col-span-2"><span className="text-slate-500 block">Telefon</span><strong>{selectedListing.phone}</strong></div>}
-              </div>
-              <p className="text-xs text-slate-600">{selectedListing.desc}</p>
-              <div className="pt-2 border-t flex gap-2">
-                <input value={msgText} onChange={(e) => setMsgText(e.target.value)} placeholder="Satıcıya mesaj yazın..." className="flex-1 border rounded-lg px-3 py-2 text-xs" />
-                <button
-                  onClick={() => {
-                    if (!msgText.trim()) return;
-                    setMsgText("");
-                    alert("Mesajınız iletildi (Demo).");
-                  }}
-                  className="px-3.5 py-2 rounded-lg bg-[#6366F1] text-white text-xs font-bold"
-                >
-                  Gönder
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {modal === "ilan" && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-xl w-full p-5 space-y-3 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-2">
-              <div>
-                <h3 className="font-extrabold text-base">Ücretsiz İlan Ver</h3>
-                <p className="text-[11px] text-slate-500">
-                  {draftSavedAt ? `Taslak otomatik kaydedildi (${draftSavedAt})` : "Görseller otomatik sıkıştırılır; ilk kare kapak olur."}
+                <h2 className="text-lg font-bold">{selectedListing.title}</h2>
+                <p className="text-sm text-slate-500">
+                  {selectedListing.city} / {selectedListing.district}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                {(fBrand || fModel || fImages.length > 0) && (
-                  <button type="button" onClick={clearDraft} className="text-[11px] text-rose-600 hover:underline font-semibold">
-                    Temizle
-                  </button>
-                )}
-                <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg border px-2.5 py-1 text-sm"
+              >
+                Kapat
+              </button>
+            </div>
+            <p className="mt-4 text-xl font-bold">
+              {Number(selectedListing.price).toLocaleString("tr-TR")} TL
+            </p>
+            <p className="mt-3 whitespace-pre-line text-sm text-slate-700">
+              {selectedListing.description}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {modal === "create" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleCreateSubmit}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Yeni İlan</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg border px-2.5 py-1 text-sm"
+              >
+                Kapat
+              </button>
             </div>
 
             {formError && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+              <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                 {formError}
               </div>
             )}
 
-            <form onSubmit={handleCreateListing} className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Fotoğraflar (En fazla 4 adet, maks. 5 MB)
-                </label>
-                <div className="flex flex-wrap gap-2 items-start">
-                  {fImages.map((img, i) => (
-                    <div key={i} className="w-20 space-y-1">
-                      <div className="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-200">
-                        <img src={img} alt="" className="w-full h-full object-cover" />
-                        {i === 0 && (
-                          <span className="absolute bottom-0.5 left-0.5 bg-[#7C3AED] text-white text-[9px] font-extrabold px-1 rounded">
-                            KAPAK
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setFImages((prev) => prev.filter((_, idx) => idx !== i))}
-                          className="absolute top-0.5 right-0.5 bg-black/70 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between text-[10px]">
-                        {i > 0 ? (
-                          <button type="button" onClick={() => setCoverPhoto(i)} className="text-indigo-700 font-semibold hover:underline">
-                            Kapak Yap
-                          </button>
-                        ) : (
-                          <span className="text-slate-400">1. Sıra</span>
-                        )}
-                        <span className="flex gap-1">
-                          <button type="button" disabled={i === 0} onClick={() => movePhoto(i, -1)} className="disabled:opacity-30">◀</button>
-                          <button type="button" disabled={i === fImages.length - 1} onClick={() => movePhoto(i, 1)} className="disabled:opacity-30">▶</button>
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                  {fImages.length < 4 && (
-                    <label className="w-20 h-16 rounded-lg border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 flex flex-col items-center justify-center cursor-pointer text-[10px] font-bold text-indigo-700 text-center">
-                      <span>{photoBusy ? "İşleniyor..." : "+ Foto"}</span>
-                      <input type="file" accept="image/*" multiple disabled={photoBusy} onChange={handlePhotoSelect} className="hidden" />
-                    </label>
-                  )}
-                </div>
-              </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <select
+                value={fCat}
+                onChange={(e) => setFCat(e.target.value as Category)}
+                className="rounded-lg border px-3 py-2 text-sm"
+              >
+                {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
 
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={fCat}
-                  onChange={(e) => handleFormCategoryChange(e.target.value as Category)}
-                  className="border rounded-lg px-3 py-2"
-                >
-                  <option value="telefon">Telefon</option>
-                  <option value="aksesuar">Aksesuar</option>
-                  <option value="giyilebilir">Giyilebilir Teknoloji</option>
-                  <option value="tamir">Tamir / Servis</option>
-                </select>
-                {fCat === "telefon" ? (
-                  <select
-                    required
-                    value={fBrand || PHONE_BRANDS[0]}
-                    onChange={(e) => handleFormBrandChange(e.target.value)}
-                    className="border rounded-lg px-3 py-2"
-                  >
-                    {PHONE_BRANDS.map((brandName) => (
-                      <option key={brandName} value={brandName}>
-                        {brandName}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    required
-                    value={fBrand}
-                    onChange={(e) => setFBrand(e.target.value)}
-                    placeholder={
-                      fCat === "tamir"
-                        ? "Hizmet Türü (ör: Ekran Tamiri)"
-                        : fCat === "giyilebilir"
-                        ? "Marka (ör: Apple, Samsung, Huawei)"
-                        : "Marka (ör: Apple, Spigen)"
-                    }
-                    className="border rounded-lg px-3 py-2"
-                  />
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {fCat === "telefon" ? (
-                  <select
-                    required
-                    value={fModel || availablePhoneModels[0]}
-                    onChange={(e) => setFModel(e.target.value)}
-                    className="border rounded-lg px-3 py-2"
-                  >
-                    {availablePhoneModels.map((modelName) => (
-                      <option key={modelName} value={modelName}>
-                        {modelName}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    required
-                    value={fModel}
-                    onChange={(e) => setFModel(e.target.value)}
-                    placeholder={
-                      fCat === "tamir"
-                        ? "Cihaz / Kısa Başlık"
-                        : fCat === "giyilebilir"
-                        ? "Model / Kasa Boyutu (ör: Watch Ultra 2 49mm)"
-                        : "Model / Kısa Başlık"
-                    }
-                    className="border rounded-lg px-3 py-2"
-                  />
-                )}
-                <input
-                  required
-                  type="number"
-                  min={50}
-                  step={1}
-                  value={fPrice}
-                  onChange={(e) => setFPrice(e.target.value)}
-                  placeholder="Fiyat (TL)"
-                  className="border rounded-lg px-3 py-2"
-                />
-              </div>
-
-              {fCat === "telefon" && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <select value={fStorage} onChange={(e) => setFStorage(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
-                    <option value="64 GB">64 GB</option>
-                    <option value="128 GB">128 GB</option>
-                    <option value="256 GB">256 GB</option>
-                    <option value="512 GB">512 GB</option>
-                    <option value="1 TB">1 TB</option>
-                  </select>
-                  <input value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil % (ör: 92)" className="border rounded-lg px-2 py-2 text-xs" />
-                  <select value={fCondition} onChange={(e) => setFCondition(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
-                    <option value="Sıfır Ayarında">Sıfır Ayarında</option>
-                    <option value="Çok İyi">Çok İyi</option>
-                    <option value="İyi">İyi</option>
-                    <option value="Orta">Orta</option>
-                  </select>
-                  <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
-                    <option value="Var">Garanti Var</option>
-                    <option value="Yok">Garanti Yok</option>
-                  </select>
-                </div>
-              )}
-
-              {fCat === "giyilebilir" && (
-                <div className="grid grid-cols-3 gap-2">
-                  <input value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil % (ör: 95)" className="border rounded-lg px-2 py-2 text-xs" />
-                  <select value={fCondition} onChange={(e) => setFCondition(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
-                    <option value="Sıfır / Kutulu">Sıfır / Kutulu</option>
-                    <option value="Çok İyi">Çok İyi</option>
-                    <option value="İyi">İyi</option>
-                  </select>
-                  <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-2 py-2 text-xs">
-                    <option value="Var">Garanti Var</option>
-                    <option value="Yok">Garanti Yok</option>
-                  </select>
-                </div>
-              )}
-
-              {fCat === "aksesuar" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <select value={fCondition} onChange={(e) => setFCondition(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
-                    <option value="Sıfır / Kutulu">Sıfır / Kutulu</option>
-                    <option value="Çok İyi">Çok İyi</option>
-                    <option value="İyi">İyi</option>
-                  </select>
-                  <select value={fWarranty} onChange={(e) => setFWarranty(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
-                    <option value="Var">Faturalı / Garantili</option>
-                    <option value="Yok">Garanti Beyanı Yok</option>
-                  </select>
-                </div>
-              )}
-
-              {fCat === "tamir" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <select value={fTurnaround} onChange={(e) => setFTurnaround(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
-                    <option value="Aynı gün">İşlem Süresi: Aynı gün</option>
-                    <option value="1-2 iş günü">İşlem Süresi: 1-2 iş günü</option>
-                    <option value="3-5 iş günü">İşlem Süresi: 3-5 iş günü</option>
-                  </select>
-                  <select value={fPartQuality} onChange={(e) => setFPartQuality(e.target.value)} className="border rounded-lg px-3 py-2 text-xs">
-                    <option value="Orijinal / Onaylı">Parça: Orijinal / Onaylı</option>
-                    <option value="Revize / OLED">Parça: Revize / OLED</option>
-                    <option value="Muadil">Parça: Muadil</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <select value={fCity} onChange={(e) => onFormCityChange(e.target.value)} className="border rounded-lg px-3 py-2">
-                  {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <select value={fDistrict} onChange={(e) => setFDistrict(e.target.value)} className="border rounded-lg px-3 py-2">
-                  {(LOCATIONS[fCity] || ["Merkez"]).map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <input
-                  value={fPhone}
-                  onChange={(e) => setFPhone(formatPhone(e.target.value))}
-                  placeholder="İletişim Telefonu (isteğe bağlı, ör: 05xx xxx xx xx)"
-                  className="w-full border rounded-lg px-3 py-2"
-                />
-                <p className="text-[11px] text-slate-500">
-                  Telefon eklerseniz ilan detayında görünür;{" "}
-                  <a href="/kvkk" target="_blank" rel="noopener noreferrer" className="underline text-indigo-600">
-                    KVKK Aydınlatma Metni
-                  </a>{" "}
-                  kapsamında paylaşılır.
-                </p>
-              </div>
-
-              <textarea
-                value={fDesc}
-                onChange={(e) => setFDesc(e.target.value)}
-                rows={3}
-                placeholder="Detaylı açıklama (kutu/fatura, değişen parça, çizik durumu...)"
-                className="w-full border rounded-lg px-3 py-2"
+              <input
+                type="number"
+                value={fPrice}
+                onChange={(e) => setFPrice(e.target.value)}
+                placeholder="Fiyat (TL)"
+                className="rounded-lg border px-3 py-2 text-sm"
               />
 
-              <div className="flex flex-col gap-1.5 text-xs text-slate-600">
-                {fCat !== "tamir" && (
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} className="accent-[#7C3AED]" />
-                    Takas olur
-                  </label>
-                )}
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={fFeatured} onChange={(e) => setFFeatured(e.target.checked)} className="accent-[#7C3AED]" />
-                  Vitrin / Öne Çıkan paket bilgisi istiyorum (onay sonrası ayrı tanımlanır)
-                </label>
-              </div>
+              <input
+                type="text"
+                value={fBrand}
+                onChange={(e) => setFBrand(e.target.value)}
+                placeholder="Marka"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
 
+              <input
+                type="text"
+                value={fModel}
+                onChange={(e) => setFModel(e.target.value)}
+                placeholder="Model"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
+
+              <input
+                type="text"
+                value={fCity}
+                onChange={(e) => setFCity(e.target.value)}
+                placeholder="Şehir"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
+
+              <input
+                type="text"
+                value={fDistrict}
+                onChange={(e) => setFDistrict(e.target.value)}
+                placeholder="İlçe"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
+
+              <input
+                type="number"
+                value={fBattery}
+                onChange={(e) => setFBattery(e.target.value)}
+                placeholder="Pil Sağlığı (%)"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
+
+              <input
+                type="text"
+                value={fPhone}
+                onChange={(e) => setFPhone(e.target.value)}
+                placeholder="Telefon"
+                className="rounded-lg border px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="mt-3">
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={photoBusy}
+                onChange={handlePhotoUpload}
+                className="text-sm"
+              />
+            </div>
+
+            <textarea
+              value={fDesc}
+              onChange={(e) => setFDesc(e.target.value)}
+              placeholder="Cihaz durumu, kutu/fatura bilgisi..."
+              rows={4}
+              className="mt-3 w-full rounded-lg border px-3 py-2 text-sm"
+            />
+
+            <div className="mt-3 flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={fSwap}
+                  onChange={(e) => setFSwap(e.target.checked)}
+                />
+                Takas var
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={fFeatured}
+                  onChange={(e) => setFFeatured(e.target.checked)}
+                />
+                Plus vitrin
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={kvkkAccepted}
+                  onChange={(e) => setKvkkAccepted(e.target.checked)}
+                />
+                KVKK onaylıyorum
+              </label>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={saveDraft}
+                className="rounded-lg border px-3 py-2 text-sm"
+              >
+                {draftSavedAt ? `Taslak: ${draftSavedAt}` : "Taslak Kaydet"}
+              </button>
               <button
                 type="submit"
-                disabled={photoBusy || submitting}
-                className="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white font-bold"
+                disabled={submitting || photoBusy}
+                className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
-                {photoBusy ? "Görseller Hazırlanıyor..." : submitting ? "İlanınız Gönderiliyor..." : "Onay Kuyruğuna Gönder"}
+                {submitting ? "Kaydediliyor..." : "Yayınla"}
               </button>
-            </form>
-          </div>
+            </div>
+          </form>
         </div>
       )}
 
       {modal === "auth" && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 max-h-[92vh] overflow-y-auto relative">
-            <button
-              type="button"
-              onClick={() => setModal(null)}
-              className="absolute top-3 right-3 z-10 text-slate-500 hover:text-slate-800 font-bold"
-            >
-              ✕
-            </button>
-            <AuthScreen />
-          </div>
-        </div>
-      )}
-
-      {modal === "paket" && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 space-y-3">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-base">Vitrin & Reklam Paketleri</h3>
-              <button onClick={() => setModal(null)} className="text-slate-500 font-bold">✕</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleAuthSubmit}
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Giriş Yap</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg border px-2.5 py-1 text-sm"
+              >
+                Kapat
+              </button>
             </div>
-            <ul className="text-sm space-y-2 text-slate-700">
-              <li>• <strong>7 Günlük Vitrin:</strong> Üst sıra + Vitrin rozeti</li>
-              <li>• <strong>30 Günlük Vitrin:</strong> Kategori başı görünürlük</li>
-              <li>• <strong>Üst Banner Reklam:</strong> İlk ekranda sponsor alanı</li>
-            </ul>
-          </div>
+            {formError && (
+              <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                {formError}
+              </div>
+            )}
+            <input
+              type="email"
+              required
+              value={authEmail}
+              onChange={(e) => setAuthEmail(e.target.value)}
+              placeholder="E-posta"
+              className="mb-3 w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            <input
+              type="password"
+              required
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+              placeholder="Şifre"
+              className="mb-4 w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-lg bg-slate-900 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {submitting ? "Giriş yapılıyor..." : "Giriş"}
+            </button>
+          </form>
         </div>
       )}
     </div>
