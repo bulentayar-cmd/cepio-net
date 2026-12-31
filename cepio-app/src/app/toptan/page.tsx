@@ -461,25 +461,50 @@ export default function ToptanPage() {
                   key={item.id}
                   className="rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col justify-between gap-3"
                 >
-                {item.image_urls && item.image_urls.length > 0 && (
-                  <div className="relative mb-3">
-                    <img
-                      src={item.image_urls[0]}
-                      alt={`${item.brand} ${item.model}`}
-                      className="h-40 w-full rounded-xl border border-slate-800 bg-slate-950 object-cover"
-                      onError={(e) => {
-                        const el = e.currentTarget as HTMLImageElement;
-                        el.style.borderColor = "#f43f5e";
-                        el.alt = "Görsel yüklenemedi";
-                      }}
-                    />
-                    {item.image_urls.length > 1 && (
-                      <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-slate-950/85 px-2 py-0.5 text-[11px] font-medium text-slate-100">
-                        +{item.image_urls.length - 1} foto
-                      </span>
+                    {item.image_urls && item.image_urls[0] && (
+                      <img
+                        src={item.image_urls[0]}
+                        alt={`${item.brand} ${item.model}`}
+                        className="w-full h-40 object-cover rounded-xl border border-slate-800 bg-slate-950 mb-3"
+                        onError={(e) => {
+                          const el = e.currentTarget as HTMLImageElement;
+                          el.style.borderColor = "#f43f5e";
+                          el.alt = "Görsel yüklenemedi";
+                        }}
+                      />
                     )}
+                    <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-indigo-300 font-bold">
+                      <span>{item.category.toUpperCase()}</span>
+                      <span>{item.invoice_type}</span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-white">
+                      {item.brand} {item.model}
+                    </h3>
+                    <p className="text-xs text-slate-400">{item.description}</p>
                   </div>
-                )}
+
+                  <div className="flex items-end justify-between border-t border-slate-800 pt-3">
+                    <div>
+                      <div className="text-lg font-extrabold text-violet-400">
+                        {item.lot_price.toLocaleString("tr-TR")} TL{" "}
+                        <span className="text-xs font-normal text-slate-400">/ adet</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Min: {item.min_qty} adet • Stok: {item.stock_qty} • {item.city}/{item.district}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInquiryTarget(item);
+                        setInquiryQty(String(item.min_qty));
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white"
+                    >
+                      Talep Oluştur
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
