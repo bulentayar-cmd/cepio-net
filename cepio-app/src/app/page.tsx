@@ -118,7 +118,6 @@ function isZeroConditionItem(item: { condition?: string; desc?: string }): boole
 export default function HomePage() {
   
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
-  const [activeTab, setActiveTab] = useState<"plus" | "category">("plus");
   const isPlusListing = (it: any) => Boolean(it?.featured || it?.featured_request || it?.is_plus || it?.plus);
 const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
   const defaultModel = PHONE_BRAND_MODELS[defaultBrand]?.[0] ?? "";
@@ -296,14 +295,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
 
     const syncSession = async () => {
       try {
-        try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user) {
-        setCurrentUser(data.session.user);
-      }
-    } catch {}
-    return () => {};
-  }, []);
+          }, []);
 
   useEffect(() => {
     try {
@@ -385,7 +377,7 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
     const maxP = Number(maxPrice || Infinity);
 
     const list = approvedInTab.filter((l) => {
-      if (onlyZeroCondition && String((item as any).condition || '').toLowerCase() !== 'sıfır') return false;
+      if (onlyZeroCondition && String((l as any).condition || '').toLowerCase() !== 'sıfır') return false;
       if (selectedBrandKey && normalizeBrandKey(l.brand) !== selectedBrandKey) return false;
       if (city && l.city !== city) return false;
       if (district && l.district !== district) return false;
