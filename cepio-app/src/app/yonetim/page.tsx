@@ -25,7 +25,7 @@ export default function AdminPage() {
   async function loadQueue() {
     const { data, error: qErr } = await supabase
       .from("listings")
-      .select("id, category, brand, model, price, city, district, status")
+      .select("id, category, brand, model, price, city, district, status, images")
       .eq("status", "pending")
       .order("created_at", { ascending: false });
     if (qErr) {
@@ -111,9 +111,17 @@ export default function AdminPage() {
             ) : (
               listings.map((item) => (
                 <div key={item.id} className="rounded-xl bg-slate-900 border border-slate-800 p-4 flex items-center justify-between gap-4">
-                  <div className="text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {Array.isArray(item.images) && item.images[0] ? (
+                      <img src={item.images[0]} alt={`${item.brand} ${item.model}`} className="w-16 h-16 rounded-lg object-cover border border-slate-700 shrink-0" />
+                    ) : (
+                      <div className="w-16 h-16 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-slate-400 shrink-0">Görsel yok</div>
+                    )}
+                    <div className="text-sm min-w-0">
                     <div className="font-bold">{item.brand} {item.model} <span className="text-xs text-indigo-300">({item.category})</span></div>
                     <div className="text-xs text-slate-400">{item.city} / {item.district} • {item.price.toLocaleString("tr-TR")} TL</div>
+                  </div>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button onClick={() => review(item.id, "approved")} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 text-xs font-extrabold">Onayla</button>
