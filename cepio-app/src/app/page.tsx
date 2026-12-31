@@ -1277,5 +1277,5 @@ const defaultBrand = PHONE_BRANDS[0] ?? "Apple";
     </div>
   );
 }
-
+  );
 }
