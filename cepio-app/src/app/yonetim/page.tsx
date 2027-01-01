@@ -163,11 +163,12 @@ export default function YonetimPage() {
         </section>
       </div>
 
-      <MasterBulkImportModal
+     <MasterBulkImportModal
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}
-        onImported={(count) => {
-          setToast(`${count} ilan master kataloga işlendi ve yayına alındı.`);
+        onImported={(count, errors) => {
+          const errNote = errors.length > 0 ? ` (${errors.length} satır atlandı: ${errors[0]})` : "";
+          setToast(`${count} ilan master kataloga işlendi ve yayına alındı.${errNote}`);
           void fetchMerchants();
         }}
       />
