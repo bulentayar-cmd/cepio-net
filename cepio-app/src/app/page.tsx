@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { isAdminUser } from "@/lib/adminGuard";
+import { validateImageFile } from "@/lib/catalog";
 
 type Category = "plus" | "phone" | "tablet" | "accessory" | "repair";
 type SortKey = "newest" | "price_asc" | "price_desc";
@@ -158,7 +159,7 @@ export default function HomePage() {
   const [b2bError, setB2bError] = useState<string | null>(null);
   const [b2bLoading, setB2bLoading] = useState(false);
 
-  const fetchRetailListings = useCallback(async () => {
+  const fetchRetailListings = useCallback(async (uid?: string | null) => {
     setLoading(true);
     setPageError(null);
     try {
@@ -175,7 +176,11 @@ export default function HomePage() {
 
       const retailOnly = ((data as Listing[]) ?? []).filter((item) => {
         const cat = normalizeCategory(item.category);
-        return !item.is_wholesale && cat !== "lot";
+        const statusOk =
+          !item.status ||
+          item.status === "approved" ||
+          (uid && item.user_id === uid);
+        return statusOk && !item.is_wholesale && cat !== "lot";
       });
       setListings(retailOnly);
     } catch {
@@ -188,10 +193,18 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    void fetchRetailListings();
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+      const u = data.session?.user ?? null;
+      setCurrentUser(u);
+      void fetchRetailListings(u?.id ?? null);
+    })();
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      setCurrentUser(session?.user ?? null);
+      const u = session?.user ?? null;
+      setCurrentUser(u);
+      void fetchRetailListings(u?.id ?? null);
     });
     return () => {
       active = false;
@@ -336,7 +349,11 @@ export default function HomePage() {
     try {
       const uploaded: string[] = [];
       for (const file of Array.from(files)) {
-        if (!file.type.startsWith("image/")) continue;
+        const vErr = validateImageFile(file);
+        if (vErr) {
+          setFormError(vErr);
+          continue;
+        }
         const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
         const { error: upErr } = await supabase.storage.from("listings").upload(safeName, file, { upsert: false });
         if (upErr) {
@@ -1162,7 +1179,7 @@ export default function HomePage() {
 
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               multiple
               disabled={photoBusy}
               onChange={handlePhotoUpload}
@@ -1297,6 +1314,20 @@ export default function HomePage() {
               className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
             >
               Giriş
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!authEmail.trim()) {
+                  setFormError("Önce e-posta adresinizi girin.");
+                  return;
+                }
+                const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim());
+                setFormError(error ? error.message : "Şifre sıfırlama bağlantısı gönderildi.");
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+            >
+              Şifremi Unuttum
             </button>
           </form>
         </div>
