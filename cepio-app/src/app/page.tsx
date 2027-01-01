@@ -502,7 +502,28 @@ export default function HomePage() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="order-3 w-full md:order-2 md:max-w-md md:flex-1">
+            <div className="relative flex items-center">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Model, marka, ilçe veya ilan ara..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-3.5 pr-16 text-xs font-semibold text-slate-900 placeholder:text-slate-500 focus:border-violet-600 focus:bg-white focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-2 rounded-md px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                >
+                  Temizle
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="order-2 flex flex-wrap items-center gap-2 md:order-3">
             {isAdminUser(currentUser) && (
               <button
                 type="button"
