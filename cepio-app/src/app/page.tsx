@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { isAdminUser } from "@/lib/adminGuard";
 
 type Category = "plus" | "phone" | "tablet" | "accessory" | "repair";
 type SortKey = "newest" | "price_asc" | "price_desc";
@@ -100,8 +101,11 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
 
+  // Filtreler
   const [activeTab, setActiveTab] = useState<"all" | Category>("all");
   const [selectedBrandKey, setSelectedBrandKey] = useState<string>("all");
+  const [cosmeticFilter, setCosmeticFilter] = useState<string>("all");
+  const [partsFilter, setPartsFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [district, setDistrict] = useState("");
@@ -109,6 +113,8 @@ export default function HomePage() {
   const [maxPrice, setMaxPrice] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
   const [onlyZeroCondition, setOnlyZeroCondition] = useState(false);
+  const [onlyImeiChecked, setOnlyImeiChecked] = useState(false);
+  const [onlySwapAllowed, setOnlySwapAllowed] = useState(false);
 
   const [modal, setModal] = useState<ModalMode>(null);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -121,9 +127,7 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
 
-  // Standartlaştırılmış form alanları
   const [fCat, setFCat] = useState<Category>("phone");
   const [fBrandSel, setFBrandSel] = useState("Apple");
   const [fBrandCustom, setFBrandCustom] = useState("");
@@ -194,6 +198,22 @@ export default function HomePage() {
       authListener.subscription.unsubscribe();
     };
   }, [fetchRetailListings]);
+
+  const clearFilters = () => {
+    setActiveTab("all");
+    setSelectedBrandKey("all");
+    setCosmeticFilter("all");
+    setPartsFilter("all");
+    setSearch("");
+    setCity("");
+    setDistrict("");
+    setMinPrice("");
+    setMaxPrice("");
+    setSort("newest");
+    setOnlyZeroCondition(false);
+    setOnlyImeiChecked(false);
+    setOnlySwapAllowed(false);
+  };
 
   const openDetailModal = async (item: Listing) => {
     setSelectedListing(item);
@@ -306,7 +326,6 @@ export default function HomePage() {
     setFFeatured(false);
     setKvkkAccepted(false);
     setFormError(null);
-    setDraftSavedAt(null);
   }, []);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -423,7 +442,11 @@ export default function HomePage() {
       if (activeTab === "plus" && !item.is_featured) return false;
       if (activeTab !== "all" && activeTab !== "plus" && cat !== activeTab) return false;
       if (onlyZeroCondition && item.condition !== "Sıfır / Kapalı Kutu") return false;
+      if (onlyImeiChecked && !item.imei_checked) return false;
+      if (onlySwapAllowed && !item.swap_allowed) return false;
       if (selectedBrandKey !== "all" && (item.brand || "").toLowerCase() !== selectedBrandKey.toLowerCase()) return false;
+      if (cosmeticFilter !== "all" && !(item.cosmetic_grade || "").startsWith(cosmeticFilter)) return false;
+      if (partsFilter !== "all" && !(item.replaced_parts || "").toLowerCase().includes(partsFilter.toLowerCase())) return false;
       if (city && !(item.city || "").toLowerCase().includes(city.toLowerCase())) return false;
       if (district && !(item.district || "").toLowerCase().includes(district.toLowerCase())) return false;
       if (minP !== null && Number.isFinite(minP) && item.price < minP) return false;
@@ -440,41 +463,62 @@ export default function HomePage() {
       if (sort === "price_desc") return b.price - a.price;
       return Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured));
     });
-  }, [listings, activeTab, onlyZeroCondition, selectedBrandKey, city, district, minPrice, maxPrice, search, sort]);
+  }, [
+    listings,
+    activeTab,
+    onlyZeroCondition,
+    onlyImeiChecked,
+    onlySwapAllowed,
+    selectedBrandKey,
+    cosmeticFilter,
+    partsFilter,
+    city,
+    district,
+    minPrice,
+    maxPrice,
+    search,
+    sort,
+  ]);
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-violet-700 focus:outline-none";
+
+  const labelClass = "mb-1 block text-xs font-bold text-slate-900";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f6f7fb] text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-violet-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen flex flex-col bg-[#F6F7FB] text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-violet-300 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                setActiveTab("all");
-                setSelectedBrandKey("all");
-                setSearch("");
-                setCity("");
-                setDistrict("");
-                setMinPrice("");
-                setMaxPrice("");
-              }}
-              className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-extrabold tracking-wide text-white hover:bg-violet-500"
+              onClick={clearFilters}
+              className="rounded-lg bg-violet-700 px-3.5 py-1.5 text-sm font-extrabold tracking-wide text-white hover:bg-violet-600"
             >
               CEPIO
             </button>
-            <span className="hidden sm:inline text-xs font-medium text-slate-400">
+            <span className="hidden sm:inline text-xs font-bold text-slate-800">
               Onaylı Perakende Vitrin
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {isAdminUser(currentUser) && (
+              <button
+                type="button"
+                onClick={() => router.push("/yonetim")}
+                className="rounded-lg border border-violet-400 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900 hover:bg-violet-100"
+              >
+                Yönetim
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setB2bError(null);
                 setModal("wholesale_login");
               }}
-              className="rounded-lg border border-amber-400/60 bg-amber-100 px-3.5 py-2 text-sm font-bold text-amber-800 hover:bg-amber-200/70"
+              className="rounded-lg border border-amber-500 bg-amber-400 px-3.5 py-2 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
             >
               Toptan Ürün
             </button>
@@ -484,7 +528,7 @@ export default function HomePage() {
                 resetForm();
                 setModal("create");
               }}
-              className="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+              className="rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-bold text-white hover:bg-violet-600"
             >
               + İlan Ver
             </button>
@@ -495,7 +539,7 @@ export default function HomePage() {
                   await supabase.auth.signOut();
                   setCurrentUser(null);
                 }}
-                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-800"
+                className="rounded-lg border border-rose-400 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900 hover:bg-rose-100"
               >
                 Çıkış ({currentUser.email?.split("@")[0]})
               </button>
@@ -506,7 +550,7 @@ export default function HomePage() {
                   setFormError(null);
                   setModal("auth");
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-200"
+                className="rounded-lg border border-slate-400 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100"
               >
                 Giriş
               </button>
@@ -515,92 +559,247 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* Ana Sayfa Hero Banner */}
+      <section className="mx-auto w-full max-w-7xl px-4 pt-5">
+        <div className="overflow-hidden rounded-2xl border border-violet-300 bg-gradient-to-r from-violet-800 via-violet-700 to-purple-800 px-6 py-6 text-white shadow-md">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl space-y-1.5">
+              <span className="inline-block rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-slate-950">
+                NET FİYAT • SAF GÜVEN
+              </span>
+              <h1 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                İkinci Elde Güvenilir Vitrin, Toptanda 2 Saatlik Hız
+              </h1>
+              <p className="text-sm font-medium text-violet-100">
+                Kozmetik dereceli, IMEI beyanlı perakende ilanları inceleyin veya onaylı esnaf girişiyle kapalı devre B2B havuzuna katılın.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  resetForm();
+                  setModal("create");
+                }}
+                className="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+              >
+                + Ücretsiz İlan Ver
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setB2bError(null);
+                  setModal("wholesale_login");
+                }}
+                className="rounded-xl border border-white/60 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"
+              >
+                Toptan (B2B) Giriş
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
-          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-4 lg:sticky lg:top-20 space-y-4">
-            <h2 className="text-sm font-bold text-slate-900">Filtreler</h2>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Marka veya model..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-white"
-            />
-            <div className="flex flex-col gap-1.5">
-              {(
-                [
-                  ["all", "Tümü"],
-                  ["plus", "Plus Öne Çıkanlar"],
-                  ["phone", "Telefon"],
-                  ["tablet", "Tablet"],
-                  ["accessory", "Aksesuar"],
-                  ["repair", "Teknik Servis"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={`rounded-lg px-3 py-1.5 text-left text-xs font-semibold ${
-                    activeTab === key ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-300"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[290px_1fr]">
+          {/* Detaylı Sol Arama & Filtre Ekranı */}
+          <aside className="h-fit rounded-2xl border border-slate-300 bg-white p-4 shadow-sm lg:sticky lg:top-20 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <h2 className="text-sm font-extrabold text-slate-950">Detaylı Arama</h2>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-bold text-violet-800 hover:underline"
+              >
+                Tümünü Sıfırla
+              </button>
             </div>
-            <select
-              value={selectedBrandKey}
-              onChange={(e) => setSelectedBrandKey(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-white"
-            >
-              <option value="all">Tüm Markalar</option>
-              {brandOptions.map((b) => (
-                <option key={b.key} value={b.key}>
-                  {b.label} ({b.count})
-                </option>
-              ))}
-            </select>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div>
+              <label className={labelClass}>Kelime / Model Ara</label>
               <input
-                type="number"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                placeholder="Min TL"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm"
-              />
-              <input
-                type="number"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                placeholder="Max TL"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Örn. iPhone 15 Pro, Samsung..."
+                className={inputClass}
               />
             </div>
-            <label className="flex items-center gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyZeroCondition}
-                onChange={(e) => setOnlyZeroCondition(e.target.checked)}
-              />
-              Sadece sıfır / kapalı kutu
-            </label>
+
+            <div>
+              <label className={labelClass}>Kategori</label>
+              <div className="flex flex-col gap-1.5">
+                {(
+                  [
+                    ["all", "Tümü"],
+                    ["plus", "Plus Öne Çıkanlar"],
+                    ["phone", "Telefon"],
+                    ["tablet", "Tablet"],
+                    ["accessory", "Aksesuar"],
+                    ["repair", "Teknik Servis"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    className={`rounded-lg px-3 py-2 text-left text-xs font-bold transition ${
+                      activeTab === key
+                        ? "bg-violet-700 text-white"
+                        : "border border-slate-300 bg-slate-50 text-slate-900 hover:bg-slate-200"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Marka</label>
+              <select
+                value={selectedBrandKey}
+                onChange={(e) => setSelectedBrandKey(e.target.value)}
+                className={inputClass}
+              >
+                <option value="all">Tüm Markalar</option>
+                {brandOptions.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.label} ({b.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Kozmetik Derece</label>
+              <select
+                value={cosmeticFilter}
+                onChange={(e) => setCosmeticFilter(e.target.value)}
+                className={inputClass}
+              >
+                <option value="all">Tüm Dereceler</option>
+                <option value="A+">A+ (Kutusundan Çıkmış Gibi)</option>
+                <option value="A ">A (Çok Temiz)</option>
+                <option value="B">B (Kılcal Çizikli)</option>
+                <option value="C">C (Yıpranmalı)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Değişen Parça</label>
+              <select
+                value={partsFilter}
+                onChange={(e) => setPartsFilter(e.target.value)}
+                className={inputClass}
+              >
+                <option value="all">Fark Etmez</option>
+                <option value="Değişensiz">Değişensiz / Orijinal</option>
+                <option value="Pil">Pil Değişmiş</option>
+                <option value="Ekran">Ekran Değişmiş</option>
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Konum</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="İl"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  placeholder="İlçe"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Fiyat Aralığı (TL)</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  placeholder="Min TL"
+                  className={inputClass}
+                />
+                <input
+                  type="number"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  placeholder="Max TL"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Sıralama</label>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className={inputClass}
+              >
+                <option value="newest">Öne Çıkan / En Yeni</option>
+                <option value="price_asc">Fiyat: Düşükten Yükseğe</option>
+                <option value="price_desc">Fiyat: Yüksekten Düşüğe</option>
+              </select>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={onlyZeroCondition}
+                  onChange={(e) => setOnlyZeroCondition(e.target.checked)}
+                />
+                Sadece sıfır / kapalı kutu
+              </label>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={onlyImeiChecked}
+                  onChange={(e) => setOnlyImeiChecked(e.target.checked)}
+                />
+                Sadece IMEI beyanlı
+              </label>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={onlySwapAllowed}
+                  onChange={(e) => setOnlySwapAllowed(e.target.checked)}
+                />
+                Sadece takaslı ilanlar
+              </label>
+            </div>
           </aside>
 
           <div>
+            <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-800">
+              <span>{filteredListings.length} ilan listeleniyor</span>
+            </div>
+
             {pageError && (
-              <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <div className="mb-4 rounded-xl border border-rose-400 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">
                 {pageError}
               </div>
             )}
+
             {loading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-72 animate-pulse rounded-2xl border border-violet-200 bg-white" />
+                  <div key={i} className="h-72 animate-pulse rounded-2xl border border-slate-300 bg-white" />
                 ))}
               </div>
             ) : filteredListings.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-300">
+              <div className="rounded-2xl border border-slate-300 bg-white p-10 text-center text-sm font-semibold text-slate-800">
                 Seçili filtrelere uygun perakende ilan bulunamadı.
               </div>
             ) : (
@@ -608,40 +807,55 @@ export default function HomePage() {
                 {filteredListings.map((item) => {
                   const cat = normalizeCategory(item.category);
                   const cover = item.images?.[0];
+                  const titleText =
+                    item.title || `${item.brand || ""} ${item.model || ""}`.trim() || "İlan";
                   return (
                     <article
                       key={item.id}
                       onClick={() => void openDetailModal(item)}
-                      className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-violet-400/70"
+                      className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm transition hover:border-violet-600"
                     >
-                      <div className="relative aspect-[16/10] w-full bg-[#EEF1F7]">
+                      <div className="relative aspect-[16/10] w-full bg-[#E5E9F2]">
                         {cover ? (
-                          <img src={cover} alt={item.title} className="h-full w-full object-cover" />
+                          <img src={cover} alt={titleText} className="h-full w-full object-cover" />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-xs text-slate-400">Görsel yok</div>
+                          <div className="flex h-full items-center justify-center text-xs font-bold text-slate-700">
+                            Görsel yok
+                          </div>
                         )}
                         {item.imei_checked && (
-                          <span className="absolute right-3 top-3 rounded-md bg-emerald-600/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                          <span className="absolute right-3 top-3 rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
                             IMEI Beyanlı
                           </span>
                         )}
                       </div>
                       <div className="p-4">
-                        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase text-violet-700">
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-extrabold uppercase text-violet-800">
                           <span>{CATEGORY_LABELS[cat] ?? item.category}</span>
-                          <span>{item.cosmetic_grade || item.condition || "İkinci El"}</span>
+                          <span className="text-amber-800">
+                            {item.cosmetic_grade || item.condition || "İkinci El"}
+                          </span>
                         </div>
-                        <h2 className="line-clamp-1 text-base font-bold text-slate-900">{item.title}</h2>
-                        <div className="mt-4 flex items-end justify-between border-t border-violet-500/15 pt-3">
+                        <h2 className="line-clamp-1 text-base font-extrabold text-slate-950">
+                          {titleText}
+                        </h2>
+                        <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-700">
+                          {[item.storage, item.battery_health ? `Pil %${item.battery_health}` : null]
+                            .filter(Boolean)
+                            .join(" • ") ||
+                            item.description ||
+                            "Detay için inceleyin"}
+                        </p>
+                        <div className="mt-4 flex items-end justify-between border-t border-slate-200 pt-3">
                           <div>
-                            <p className="text-lg font-extrabold text-slate-900">
+                            <p className="text-lg font-extrabold text-slate-950">
                               {Number(item.price).toLocaleString("tr-TR")} TL
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] font-semibold text-slate-700">
                               {item.city} / {item.district}
                             </p>
                           </div>
-                          <span className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-violet-800">
+                          <span className="rounded-lg border border-violet-400 bg-violet-50 px-2.5 py-1.5 text-xs font-bold text-violet-900">
                             İncele
                           </span>
                         </div>
@@ -657,33 +871,50 @@ export default function HomePage() {
 
       {/* İncele Detay Modalı */}
       {modal === "detail" && selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
           <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <h2 className="text-xl font-bold">{selectedListing.title}</h2>
-                <p className="text-xs text-violet-700">
+                <h2 className="text-xl font-extrabold text-slate-950">{selectedListing.title}</h2>
+                <p className="text-xs font-bold text-violet-800">
                   {selectedListing.city} / {selectedListing.district}
                 </p>
               </div>
-              <button type="button" onClick={() => setModal(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg border border-slate-400 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100"
+              >
                 Kapat
               </button>
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-[#EEF1F7]">
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-300 bg-[#E5E9F2]">
                   {selectedListing.images?.[detailImageIdx] ? (
-                    <img src={selectedListing.images[detailImageIdx]} alt={selectedListing.title} className="h-full w-full object-cover" />
+                    <img
+                      src={selectedListing.images[detailImageIdx]}
+                      alt={selectedListing.title}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">Görsel yok</div>
+                    <div className="flex h-full items-center justify-center text-xs font-bold text-slate-700">
+                      Görsel yok
+                    </div>
                   )}
                 </div>
                 {selectedListing.images && selectedListing.images.length > 1 && (
                   <div className="mt-2 flex gap-2 overflow-x-auto">
                     {selectedListing.images.map((img, idx) => (
-                      <button key={`${img}-${idx}`} type="button" onClick={() => setDetailImageIdx(idx)} className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${detailImageIdx === idx ? "border-amber-400" : "border-slate-200"}`}>
+                      <button
+                        key={`${img}-${idx}`}
+                        type="button"
+                        onClick={() => setDetailImageIdx(idx)}
+                        className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${
+                          detailImageIdx === idx ? "border-amber-500" : "border-slate-300"
+                        }`}
+                      >
                         <img src={img} alt="" className="h-full w-full object-cover" />
                       </button>
                     ))}
@@ -692,35 +923,47 @@ export default function HomePage() {
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-2xl font-extrabold text-amber-700">
+                <div className="rounded-xl border border-slate-300 bg-slate-50 p-4">
+                  <p className="text-2xl font-extrabold text-amber-800">
                     {Number(selectedListing.price).toLocaleString("tr-TR")} TL
                   </p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <dt className="text-slate-400">Kozmetik Derece</dt>
-                      <dd className="font-semibold">{selectedListing.cosmetic_grade || "Belirtilmedi"}</dd>
+                      <dt className="font-semibold text-slate-600">Kozmetik Derece</dt>
+                      <dd className="font-bold text-slate-950">{selectedListing.cosmetic_grade || "Belirtilmedi"}</dd>
                     </div>
                     <div>
-                      <dt className="text-slate-400">Değişen Parça</dt>
-                      <dd className="font-semibold">{selectedListing.replaced_parts || "Belirtilmedi"}</dd>
+                      <dt className="font-semibold text-slate-600">Değişen Parça</dt>
+                      <dd className="font-bold text-slate-950">{selectedListing.replaced_parts || "Belirtilmedi"}</dd>
                     </div>
                     <div>
-                      <dt className="text-slate-400">Pil Sağlığı</dt>
-                      <dd className="font-semibold">{selectedListing.battery_health ? `%${selectedListing.battery_health}` : "—"}</dd>
+                      <dt className="font-semibold text-slate-600">Pil Sağlığı</dt>
+                      <dd className="font-bold text-slate-950">
+                        {selectedListing.battery_health ? `%${selectedListing.battery_health}` : "—"}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-slate-400">IMEI Kontrolü</dt>
-                      <dd className="font-semibold">{selectedListing.imei_checked ? "Kontrol Edildi" : "Beyan Yok"}</dd>
+                      <dt className="font-semibold text-slate-600">IMEI Kontrolü</dt>
+                      <dd className="font-bold text-slate-950">
+                        {selectedListing.imei_checked ? "Kontrol Edildi" : "Beyan Yok"}
+                      </dd>
                     </div>
                   </dl>
                 </div>
                 {selectedListing.phone && (
                   <div className="flex flex-wrap gap-2">
-                    <a href={`tel:${selectedListing.phone}`} className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold">
+                    <a
+                      href={`tel:${selectedListing.phone}`}
+                      className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white"
+                    >
                       Ara: {selectedListing.phone}
                     </a>
-                    <a href={`https://wa.me/${selectedListing.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold">
+                    <a
+                      href={`https://wa.me/${selectedListing.phone.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
+                    >
                       WhatsApp
                     </a>
                   </div>
@@ -728,16 +971,19 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-bold text-amber-700">Satıcıya Mesaj Gönder</p>
-              {msgFeedback && <p className="mt-2 text-xs text-emerald-700">{msgFeedback}</p>}
+            <div className="mt-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
+              <p className="text-xs font-extrabold text-amber-800">Satıcıya Mesaj Gönder</p>
+              {msgFeedback && <p className="mt-2 text-xs font-bold text-emerald-800">{msgFeedback}</p>}
               <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
                 {messages.length === 0 ? (
-                  <p className="text-xs text-slate-400">Henüz mesaj yok.</p>
+                  <p className="text-xs font-medium text-slate-700">Henüz mesaj yok.</p>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                      <span className="font-semibold text-violet-800">{m.sender}: </span>
+                    <div
+                      key={m.id}
+                      className="rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900"
+                    >
+                      <span className="font-bold text-violet-900">{m.sender}: </span>
                       <span>{m.body}</span>
                     </div>
                   ))
@@ -749,9 +995,13 @@ export default function HomePage() {
                   value={msgInput}
                   onChange={(e) => setMsgInput(e.target.value)}
                   placeholder="Mesaj yazın..."
-                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-white"
+                  className={inputClass}
                 />
-                <button type="submit" disabled={msgSending} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
+                <button
+                  type="submit"
+                  disabled={msgSending}
+                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
+                >
                   {msgSending ? "..." : "Gönder"}
                 </button>
               </form>
@@ -760,71 +1010,170 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Yeni Perakende İlan Modalı (Katalog & Ekspertizli) */}
+      {/* Yeni Perakende İlan Modalı */}
       {modal === "create" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form onSubmit={handleCreateSubmit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <form
+            onSubmit={handleCreateSubmit}
+            className="max-h-[92vh] w-full max-w-xl overflow-y-auto space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Yeni Perakende İlan</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2.5 py-1 text-xs">
+              <h2 className="text-lg font-extrabold text-slate-950">Yeni Perakende İlan</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded border border-slate-400 px-2.5 py-1 text-xs font-bold text-slate-900"
+              >
                 Kapat
               </button>
             </div>
-            {formError && <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{formError}</div>}
+            {formError && (
+              <div className="rounded-lg border border-rose-400 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
+                {formError}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+              <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className={inputClass}>
                 <option value="phone">Telefon</option>
                 <option value="tablet">Tablet</option>
                 <option value="accessory">Aksesuar</option>
                 <option value="repair">Teknik Servis</option>
               </select>
-              <input type="number" required value={fPrice} onChange={(e) => setFPrice(e.target.value)} placeholder="Fiyat (TL)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+              <input
+                type="number"
+                required
+                value={fPrice}
+                onChange={(e) => setFPrice(e.target.value)}
+                placeholder="Fiyat (TL)"
+                className={inputClass}
+              />
 
-              <select value={fBrandSel} onChange={(e) => setFBrandSel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                {BRAND_CATALOG.map((b) => <option key={b} value={b}>{b}</option>)}
+              <select value={fBrandSel} onChange={(e) => setFBrandSel(e.target.value)} className={inputClass}>
+                {BRAND_CATALOG.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
               </select>
               {fBrandSel === "Diğer (Elle Yaz)" && (
-                <input type="text" value={fBrandCustom} onChange={(e) => setFBrandCustom(e.target.value)} placeholder="Marka yazın..." className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm" />
+                <input
+                  type="text"
+                  value={fBrandCustom}
+                  onChange={(e) => setFBrandCustom(e.target.value)}
+                  placeholder="Marka yazın..."
+                  className={inputClass}
+                />
               )}
 
-              <input type="text" required value={fModel} onChange={(e) => setFModel(e.target.value)} placeholder="Model (örn. iPhone 15 Pro)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
-              <input type="text" value={fStorage} onChange={(e) => setFStorage(e.target.value)} placeholder="Hafıza" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+              <input
+                type="text"
+                required
+                value={fModel}
+                onChange={(e) => setFModel(e.target.value)}
+                placeholder="Model (örn. iPhone 15 Pro)"
+                className={inputClass}
+              />
+              <input
+                type="text"
+                value={fStorage}
+                onChange={(e) => setFStorage(e.target.value)}
+                placeholder="Hafıza"
+                className={inputClass}
+              />
 
-              <select value={fCosmetic} onChange={(e) => setFCosmetic(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+              <select value={fCosmetic} onChange={(e) => setFCosmetic(e.target.value)} className={inputClass}>
                 <option value="A+ (Kutusundan Çıkmış Gibi)">A+ (Kutusundan Çıkmış Gibi)</option>
                 <option value="A (Çok Temiz)">A (Çok Temiz)</option>
                 <option value="B (Kılcal Çizikli)">B (Kılcal Çizikli)</option>
                 <option value="C (Kozmetik Yıpranmalı)">C (Kozmetik Yıpranmalı)</option>
               </select>
-              <select value={fReplacedParts} onChange={(e) => setFReplacedParts(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+              <select
+                value={fReplacedParts}
+                onChange={(e) => setFReplacedParts(e.target.value)}
+                className={inputClass}
+              >
                 <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
                 <option value="Pil Değişmiş">Pil Değişmiş</option>
                 <option value="Ekran Değişmiş">Ekran Değişmiş</option>
                 <option value="Birden Fazla Parça Değişmiş">Birden Fazla Parça Değişmiş</option>
               </select>
 
-              <select value={fCitySel} onChange={(e) => setFCitySel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                {CITY_CATALOG.map((c) => <option key={c} value={c}>{c}</option>)}
+              <select value={fCitySel} onChange={(e) => setFCitySel(e.target.value)} className={inputClass}>
+                {CITY_CATALOG.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
               {fCitySel === "Diğer (Elle Yaz)" && (
-                <input type="text" value={fCityCustom} onChange={(e) => setFCityCustom(e.target.value)} placeholder="İl yazın..." className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm" />
+                <input
+                  type="text"
+                  value={fCityCustom}
+                  onChange={(e) => setFCityCustom(e.target.value)}
+                  placeholder="İl yazın..."
+                  className={inputClass}
+                />
               )}
 
-              <input type="text" value={fDistrict} onChange={(e) => setFDistrict(e.target.value)} placeholder="İlçe" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
-              <input type="number" value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil Sağlığı (%)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
-              <input type="text" value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="Telefon" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:col-span-2" />
+              <input
+                type="text"
+                value={fDistrict}
+                onChange={(e) => setFDistrict(e.target.value)}
+                placeholder="İlçe"
+                className={inputClass}
+              />
+              <input
+                type="number"
+                value={fBattery}
+                onChange={(e) => setFBattery(e.target.value)}
+                placeholder="Pil Sağlığı (%)"
+                className={inputClass}
+              />
+              <input
+                type="text"
+                value={fPhone}
+                onChange={(e) => setFPhone(e.target.value)}
+                placeholder="Telefon"
+                className={`${inputClass} sm:col-span-2`}
+              />
             </div>
 
-            <input type="file" accept="image/*" multiple disabled={photoBusy} onChange={handlePhotoUpload} className="text-xs text-slate-300" />
-            <textarea rows={3} value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="Açıklama..." className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={photoBusy}
+              onChange={handlePhotoUpload}
+              className="text-xs font-semibold text-slate-900"
+            />
+            <textarea
+              rows={3}
+              value={fDesc}
+              onChange={(e) => setFDesc(e.target.value)}
+              placeholder="Açıklama..."
+              className={inputClass}
+            />
 
-            <div className="flex flex-wrap gap-4 text-xs">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={fImeiChecked} onChange={(e) => setFImeiChecked(e.target.checked)} /> IMEI Kontrol Edildi</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} /> Takas</label>
-              <label className="flex items-center gap-2 font-semibold text-amber-800"><input type="checkbox" checked={kvkkAccepted} onChange={(e) => setKvkkAccepted(e.target.checked)} /> KVKK Onaylıyorum</label>
+            <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-900">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={fImeiChecked} onChange={(e) => setFImeiChecked(e.target.checked)} />
+                IMEI Kontrol Edildi
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} />
+                Takas
+              </label>
+              <label className="flex items-center gap-2 text-amber-900">
+                <input type="checkbox" checked={kvkkAccepted} onChange={(e) => setKvkkAccepted(e.target.checked)} />
+                KVKK Onaylıyorum
+              </label>
             </div>
-            <button type="submit" disabled={submitting || photoBusy} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold">
+            <button
+              type="submit"
+              disabled={submitting || photoBusy}
+              className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
+            >
               {submitting ? "Kaydediliyor..." : "Yayınla"}
             </button>
           </form>
@@ -833,16 +1182,43 @@ export default function HomePage() {
 
       {/* Toptan Giriş Modalı */}
       {modal === "wholesale_login" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form onSubmit={handleWholesaleLogin} className="w-full max-w-md space-y-3 rounded-2xl border border-amber-300 bg-white p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <form
+            onSubmit={handleWholesaleLogin}
+            className="w-full max-w-md space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
+          >
             <div className="flex justify-between">
-              <h2 className="text-lg font-bold text-amber-700">Toptan (B2B) Giriş</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2 py-1 text-xs">Kapat</button>
+              <h2 className="text-lg font-extrabold text-amber-800">Toptan (B2B) Giriş</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded border border-slate-400 px-2 py-1 text-xs font-bold text-slate-900"
+              >
+                Kapat
+              </button>
             </div>
-            {b2bError && <p className="text-xs text-rose-700">{b2bError}</p>}
-            <input type="email" required value={b2bEmail} onChange={(e) => setB2bEmail(e.target.value)} placeholder="Onaylı E-posta" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm" />
-            <input type="password" required value={b2bPassword} onChange={(e) => setB2bPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm" />
-            <button type="submit" disabled={b2bLoading} className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950">
+            {b2bError && <p className="text-xs font-bold text-rose-800">{b2bError}</p>}
+            <input
+              type="email"
+              required
+              value={b2bEmail}
+              onChange={(e) => setB2bEmail(e.target.value)}
+              placeholder="Onaylı E-posta"
+              className={inputClass}
+            />
+            <input
+              type="password"
+              required
+              value={b2bPassword}
+              onChange={(e) => setB2bPassword(e.target.value)}
+              placeholder="Şifre"
+              className={inputClass}
+            />
+            <button
+              type="submit"
+              disabled={b2bLoading}
+              className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950"
+            >
               {b2bLoading ? "Giriş yapılıyor..." : "Toptan Sayfasına Git"}
             </button>
           </form>
@@ -851,27 +1227,56 @@ export default function HomePage() {
 
       {/* Perakende Giriş Modalı */}
       {modal === "auth" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               setSubmitting(true);
               setFormError(null);
-              const { error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+              const { error } = await supabase.auth.signInWithPassword({
+                email: authEmail.trim(),
+                password: authPassword,
+              });
               setSubmitting(false);
               if (error) setFormError(error.message);
               else setModal(null);
             }}
-            className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-300 bg-white p-6"
+            className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
           >
             <div className="flex justify-between">
-              <h2 className="text-lg font-bold">Giriş Yap</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2 py-1 text-xs">Kapat</button>
+              <h2 className="text-lg font-extrabold text-slate-950">Giriş Yap</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded border border-slate-400 px-2 py-1 text-xs font-bold text-slate-900"
+              >
+                Kapat
+              </button>
             </div>
-            {formError && <p className="text-xs text-rose-700">{formError}</p>}
-            <input type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="E-posta" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
-            <input type="password" required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
-            <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold">Giriş</button>
+            {formError && <p className="text-xs font-bold text-rose-800">{formError}</p>}
+            <input
+              type="email"
+              required
+              value={authEmail}
+              onChange={(e) => setAuthEmail(e.target.value)}
+              placeholder="E-posta"
+              className={inputClass}
+            />
+            <input
+              type="password"
+              required
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+              placeholder="Şifre"
+              className={inputClass}
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
+            >
+              Giriş
+            </button>
           </form>
         </div>
       )}
