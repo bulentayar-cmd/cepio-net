@@ -1,5 +1,7 @@
 "use client";
 
+export const dynamic = "force-dynamic";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
@@ -19,7 +21,7 @@ type ModalMode =
   | null;
 
 interface WholesaleListing {
-  id: string;
+  id: number | string;
   title: string;
   brand: string;
   model: string;
@@ -34,6 +36,9 @@ interface WholesaleListing {
   min_order_qty?: number | null;
   stock_qty?: number | null;
   has_invoice?: boolean | null;
+  cosmetic_grade?: string | null;
+  replaced_parts?: string | null;
+  imei_checked?: boolean | null;
   trade_type?: "sell" | "buy" | null;
   user_id?: string | null;
   created_at?: string;
@@ -94,6 +99,33 @@ interface DetailMessage {
   created_at: string;
 }
 
+const BRAND_CATALOG = [
+  "Apple",
+  "Samsung",
+  "Xiaomi",
+  "Redmi",
+  "POCO",
+  "Huawei",
+  "Honor",
+  "Oppo",
+  "Realme",
+  "Nothing",
+  "Diğer (Elle Yaz)",
+];
+
+const CITY_CATALOG = [
+  "İstanbul",
+  "Ankara",
+  "İzmir",
+  "Bursa",
+  "Antalya",
+  "Adana",
+  "Konya",
+  "Gaziantep",
+  "Kocaeli",
+  "Diğer (Elle Yaz)",
+];
+
 const CATEGORY_LABELS: Record<string, string> = {
   all: "Tümü",
   lot: "Telefon Lot",
@@ -106,13 +138,14 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 function formatRemaining(expiresAt: string, nowMs: number): string {
+  if (!nowMs) return "02:00:00";
   const diff = new Date(expiresAt).getTime() - nowMs;
   if (diff <= 0) return "Süre doldu";
-  const mins = Math.floor(diff / 60000);
-  const secs = Math.floor((diff % 60000) / 1000);
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  const totalSec = Math.floor(diff / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export default function ToptanPage() {
@@ -122,15 +155,12 @@ export default function ToptanPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [section, setSection] = useState<PageSection>("market");
   const [nowMs, setNowMs] = useState<number>(0);
-  useEffect(() => { setNowMs(Date.now()); }, []);
 
-  // Giriş
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
 
-  // Veriler
   const [listings, setListings] = useState<WholesaleListing[]>([]);
   const [urgentRequests, setUrgentRequests] = useState<UrgentRequest[]>([]);
   const [urgentOffers, setUrgentOffers] = useState<UrgentOffer[]>([]);
@@ -138,7 +168,6 @@ export default function ToptanPage() {
   const [myPref, setMyPref] = useState<SupplierPref | null>(null);
   const [onlyMatchedUrgent, setOnlyMatchedUrgent] = useState(true);
 
-  // Filtreler & Modallar
   const [activeTab, setActiveTab] = useState<WholesaleCategory>("all");
   const [search, setSearch] = useState("");
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -146,14 +175,12 @@ export default function ToptanPage() {
   const [selectedListing, setSelectedListing] = useState<WholesaleListing | null>(null);
   const [selectedUrgent, setSelectedUrgent] = useState<UrgentRequest | null>(null);
 
-  // Detay modalı galeri ve mesaj kutusu
   const [detailImageIdx, setDetailImageIdx] = useState(0);
   const [detailMessages, setDetailMessages] = useState<DetailMessage[]>([]);
   const [detailMsgInput, setDetailMsgInput] = useState("");
   const [detailMsgBusy, setDetailMsgBusy] = useState(false);
   const [detailMsgFeedback, setDetailMsgFeedback] = useState<string | null>(null);
 
-  // Hızlı talep
   const [inquiryQty, setInquiryQty] = useState("5");
   const [inquiryNote, setInquiryNote] = useState("");
   const [inquirySent, setInquirySent] = useState(false);
@@ -164,23 +191,30 @@ export default function ToptanPage() {
 
   // Satış / Alış formu
   const [fCat, setFCat] = useState<Exclude<WholesaleCategory, "all">>("lot");
-  const [fBrand, setFBrand] = useState("");
+  const [fBrandSel, setFBrandSel] = useState("Apple");
+  const [fBrandCustom, setFBrandCustom] = useState("");
   const [fModel, setFModel] = useState("");
   const [fPrice, setFPrice] = useState("");
   const [fMinQty, setFMinQty] = useState("5");
   const [fStockQty, setFStockQty] = useState("20");
   const [fHasInvoice, setFHasInvoice] = useState(true);
-  const [fCity, setFCity] = useState("İstanbul");
+  const [fCosmetic, setFCosmetic] = useState("A (Çok Temiz)");
+  const [fReplacedParts, setFReplacedParts] = useState("Değişensiz / Orijinal");
+  const [fImeiChecked, setFImeiChecked] = useState(true);
+  const [fCitySel, setFCitySel] = useState("İstanbul");
+  const [fCityCustom, setFCityCustom] = useState("");
   const [fDistrict, setFDistrict] = useState("Kadıköy");
   const [fDesc, setFDesc] = useState("");
 
   // Acil Talep formu
   const [uCat, setUCat] = useState("lot");
-  const [uBrand, setUBrand] = useState("Apple");
+  const [uBrandSel, setUBrandSel] = useState("Apple");
+  const [uBrandCustom, setUBrandCustom] = useState("");
   const [uModel, setUModel] = useState("");
   const [uQty, setUQty] = useState("3");
   const [uTargetPrice, setUTargetPrice] = useState("");
-  const [uCity, setUCity] = useState("İstanbul");
+  const [uCitySel, setUCitySel] = useState("İstanbul");
+  const [uCityCustom, setUCityCustom] = useState("");
   const [uDistrict, setUDistrict] = useState("Kadıköy");
   const [uNote, setUNote] = useState("");
 
@@ -195,6 +229,7 @@ export default function ToptanPage() {
   const [msgText, setMsgText] = useState("");
 
   useEffect(() => {
+    setNowMs(Date.now());
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
@@ -314,9 +349,7 @@ export default function ToptanPage() {
             created_at: new Date().toISOString(),
           },
         ]);
-        setDetailMsgFeedback(
-          "Mesaj ekrana eklendi (listing_messages tablosu henüz aktif değil)."
-        );
+        setDetailMsgFeedback("Mesaj ekrana eklendi (veritabanı yazma izni bekleniyor).");
       } else if (data) {
         setDetailMessages((prev) => [
           ...prev,
@@ -354,24 +387,34 @@ export default function ToptanPage() {
     e.preventDefault();
     if (!currentUser) return;
     setFormError(null);
+    const finalBrand = fBrandSel === "Diğer (Elle Yaz)" ? fBrandCustom.trim() : fBrandSel;
+    const finalCity = fCitySel === "Diğer (Elle Yaz)" ? fCityCustom.trim() : fCitySel;
+    if (!finalBrand || !fModel.trim()) {
+      setFormError("Marka ve model alanları zorunludur.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const prefix = mode === "buy" ? "[ALIŞ TALEBİ] " : "";
       const { data, error } = await supabase
         .from("listings")
         .insert({
-          title: `${prefix}${fBrand.trim()} ${fModel.trim()}`,
-          brand: fBrand.trim(),
+          title: `${prefix}${finalBrand} ${fModel.trim()}`,
+          brand: finalBrand,
           model: fModel.trim(),
           category: fCat,
           price: Number(fPrice),
-          city: fCity.trim() || "İstanbul",
+          city: finalCity || "İstanbul",
           district: fDistrict.trim() || "Kadıköy",
           description: fDesc.trim(),
           is_wholesale: true,
           min_order_qty: Math.max(1, Number(fMinQty) || 1),
           stock_qty: Math.max(1, Number(fStockQty) || 1),
           has_invoice: fHasInvoice,
+          cosmetic_grade: fCosmetic,
+          replaced_parts: fReplacedParts,
+          imei_checked: fImeiChecked,
           trade_type: mode,
           user_id: currentUser.id,
         })
@@ -393,6 +436,13 @@ export default function ToptanPage() {
     e.preventDefault();
     if (!currentUser) return;
     setFormError(null);
+    const finalBrand = uBrandSel === "Diğer (Elle Yaz)" ? uBrandCustom.trim() : uBrandSel;
+    const finalCity = uCitySel === "Diğer (Elle Yaz)" ? uCityCustom.trim() : uCitySel;
+    if (!finalBrand || !uModel.trim()) {
+      setFormError("Marka ve model alanları zorunludur.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
@@ -402,11 +452,11 @@ export default function ToptanPage() {
           requester_id: currentUser.id,
           requester_label: currentUser.email?.split("@")[0] || "Mağaza",
           category: uCat,
-          brand: uBrand.trim(),
+          brand: finalBrand,
           model: uModel.trim(),
           qty: Math.max(1, Number(uQty) || 1),
           target_price: Number(uTargetPrice) || 0,
-          city: uCity.trim() || "İstanbul",
+          city: finalCity || "İstanbul",
           district: uDistrict.trim() || "Kadıköy",
           note: uNote.trim(),
           status: "open",
@@ -536,7 +586,9 @@ export default function ToptanPage() {
 
   const visibleUrgent = useMemo(() => {
     return urgentRequests.filter((r) => {
-      if (new Date(r.expires_at).getTime() <= nowMs && r.status === "open") return false;
+      if (nowMs && new Date(r.expires_at).getTime() <= nowMs && r.status === "open") {
+        return false;
+      }
       if (onlyMatchedUrgent && currentUser && r.requester_id !== currentUser.id) {
         return isMatchedToMe(r);
       }
@@ -568,28 +620,11 @@ export default function ToptanPage() {
     return (
       <div className="min-h-screen bg-[#070514] text-slate-100 px-4 py-8">
         <div className="mx-auto max-w-5xl">
-          <section className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#1c103b] via-[#27134e] to-[#170d2e] px-5 py-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                B2B SPONSORLU REKLAM ALANI
-              </p>
-              <h1 className="text-base font-bold text-white">
-                Toptancınız, Distribütörünüz veya Acil Havuz Desteğiniz Burada Yer Alsın
-              </h1>
-            </div>
-            <a
-              href="mailto:reklam@cepio.net"
-              className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
-            >
-              B2B Reklam Ver
-            </a>
-          </section>
-
           <form
             onSubmit={handleLogin}
             className="mx-auto max-w-md rounded-2xl border border-amber-400/35 bg-[#120c26] p-6 shadow-2xl"
           >
-            <h2 className="text-lg font-bold text-amber-300">Toptan (B2B) Giriş</h2>
+            <h1 className="text-lg font-bold text-amber-300">Toptan (B2B) Giriş</h1>
             {loginError && (
               <div className="mt-3 rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
                 {loginError}
@@ -723,23 +758,6 @@ export default function ToptanPage() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
-        <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#1c103b] via-[#27134e] to-[#170d2e] px-5 py-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-              B2B SPONSORLU REKLAM ALANI
-            </p>
-            <h1 className="text-base font-bold text-white">
-              Mağazalar Arası Acil Stok &amp; Toptan Havuzu — Seçmeli Eşleşme, 2 Saatlik Teklif Penceresi
-            </h1>
-          </div>
-          <a
-            href="mailto:reklam@cepio.net"
-            className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
-          >
-            B2B Reklam Ver
-          </a>
-        </section>
-
         {toast && (
           <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-200">
             {toast}
@@ -755,7 +773,7 @@ export default function ToptanPage() {
                   checked={onlyMatchedUrgent}
                   onChange={(e) => setOnlyMatchedUrgent(e.target.checked)}
                 />
-                Sadece benim seçtiğim marka/kategori eşleşmeleri (kendi taleplerim hariç)
+                Sadece benim seçtiğim marka/kategori eşleşmeleri
               </label>
               <span>Teklif verenler onaylanana kadar maskeli görünür • Süre: 2 saat</span>
             </div>
@@ -793,18 +811,11 @@ export default function ToptanPage() {
                       <p className="text-xs text-violet-300">
                         Hedef: {Number(req.target_price).toLocaleString("tr-TR")} TL / adet • Açan: {req.requester_label}
                       </p>
-                      {req.note && (
-                        <p className="mt-2 text-xs text-slate-300">{req.note}</p>
-                      )}
 
                       <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
-                        <p className="text-xs font-semibold text-slate-300">
-                          Gelen Teklifler ({offers.length})
-                        </p>
                         {offers.map((off, idx) => {
                           const revealed =
-                            off.status === "accepted" ||
-                            off.supplier_id === currentUser.id;
+                            off.status === "accepted" || off.supplier_id === currentUser.id;
                           return (
                             <div
                               key={off.id}
@@ -812,9 +823,7 @@ export default function ToptanPage() {
                             >
                               <div>
                                 <p className="font-bold text-white">
-                                  {revealed
-                                    ? off.supplier_company
-                                    : `Maskeli Teklif #${idx + 1}`}{" "}
+                                  {revealed ? off.supplier_company : `Maskeli Teklif #${idx + 1}`}{" "}
                                   <span className="text-amber-300">
                                     • {Number(off.unit_price).toLocaleString("tr-TR")} TL
                                   </span>
@@ -826,22 +835,14 @@ export default function ToptanPage() {
                                     : `${off.supplier_city} (Detay onayda açılır)`}
                                 </p>
                               </div>
-
-                              {isOwner &&
-                                req.status === "open" &&
-                                off.status === "pending" && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleAcceptOffer(req, off)}
-                                    className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-300"
-                                  >
-                                    Teklifi Onayla
-                                  </button>
-                                )}
-                              {off.status === "accepted" && (
-                                <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
-                                  Onaylandı
-                                </span>
+                              {isOwner && req.status === "open" && off.status === "pending" && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleAcceptOffer(req, off)}
+                                  className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950"
+                                >
+                                  Teklifi Onayla
+                                </button>
                               )}
                             </div>
                           );
@@ -860,7 +861,7 @@ export default function ToptanPage() {
                               setONote("");
                               setModal("offer_urgent");
                             }}
-                            className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-500"
+                            className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white"
                           >
                             Maskeli Teklif Ver
                           </button>
@@ -899,9 +900,7 @@ export default function ToptanPage() {
                     type="button"
                     onClick={() => setActiveTab(k)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                      activeTab === k
-                        ? "bg-violet-600 text-white"
-                        : "bg-[#130e2a] text-slate-300"
+                      activeTab === k ? "bg-violet-600 text-white" : "bg-[#130e2a] text-slate-300"
                     }`}
                   >
                     {lbl}
@@ -925,16 +924,12 @@ export default function ToptanPage() {
                   className="cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] p-4 hover:border-violet-400/70"
                 >
                   <div className="flex items-center justify-between text-[11px] font-bold text-amber-300">
-                    <span>
-                      {item.trade_type === "buy" ? "ALIŞ TALEBİ" : "SATIŞ LOTU"}
-                    </span>
+                    <span>{item.trade_type === "buy" ? "ALIŞ TALEBİ" : "SATIŞ LOTU"}</span>
                     <span className="text-violet-300">
                       {item.has_invoice ? "Faturalı" : "Belgesiz"}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-base font-bold text-white">
-                    {item.title}
-                  </h2>
+                  <h2 className="mt-2 text-base font-bold text-white">{item.title}</h2>
                   <p className="mt-1 line-clamp-2 text-xs text-slate-400">
                     {item.description}
                   </p>
@@ -944,8 +939,7 @@ export default function ToptanPage() {
                         {Number(item.price).toLocaleString("tr-TR")} TL / adet
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        Min {item.min_order_qty ?? 5} • Stok {item.stock_qty ?? 20} •{" "}
-                        {item.city}/{item.district}
+                        Min {item.min_order_qty ?? 5} • Stok {item.stock_qty ?? 20} • {item.city}/{item.district}
                       </p>
                     </div>
                     <span className="rounded-lg border border-violet-500/35 px-2.5 py-1 text-xs text-violet-200">
@@ -970,36 +964,22 @@ export default function ToptanPage() {
         }}
       />
 
-      {/* Toptan İncele Detay Modalı */}
+      {/* İncele Detay Modalı */}
       {modal === "detail" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
               <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-violet-300">
-                  <span>
-                    {selectedListing.trade_type === "buy"
-                      ? "ALIŞ TALEBİ"
-                      : "SATIŞ LOTU"}
-                  </span>
-                  <span>•</span>
-                  <span>
-                    {CATEGORY_LABELS[selectedListing.category] ??
-                      selectedListing.category}
-                  </span>
-                  <span>•</span>
-                  <span>
-                    {selectedListing.city} / {selectedListing.district}
-                  </span>
-                </div>
-                <h2 className="mt-1 text-xl font-bold text-white">
-                  {selectedListing.title}
-                </h2>
+                <h2 className="text-xl font-bold">{selectedListing.title}</h2>
+                <p className="text-xs text-violet-300">
+                  {CATEGORY_LABELS[selectedListing.category] ?? selectedListing.category} •{" "}
+                  {selectedListing.city} / {selectedListing.district}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10"
+                className="rounded-lg border border-white/20 px-3 py-1.5 text-xs"
               >
                 Kapat
               </button>
@@ -1028,16 +1008,10 @@ export default function ToptanPage() {
                         type="button"
                         onClick={() => setDetailImageIdx(idx)}
                         className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${
-                          detailImageIdx === idx
-                            ? "border-amber-400"
-                            : "border-white/15 opacity-70"
+                          detailImageIdx === idx ? "border-amber-400" : "border-white/15"
                         }`}
                       >
-                        <img
-                          src={img}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
+                        <img src={img} alt="" className="h-full w-full object-cover" />
                       </button>
                     ))}
                   </div>
@@ -1051,127 +1025,89 @@ export default function ToptanPage() {
                   </p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <dt className="text-slate-400">Marka / Model</dt>
-                      <dd className="font-semibold text-white">
-                        {selectedListing.brand} {selectedListing.model}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-400">Fatura Durumu</dt>
-                      <dd className="font-semibold text-white">
-                        {selectedListing.has_invoice ? "Faturalı" : "Belgesiz"}
-                      </dd>
-                    </div>
-                    <div>
                       <dt className="text-slate-400">Min Sipariş</dt>
-                      <dd className="font-semibold text-white">
-                        {selectedListing.min_order_qty ?? 5} adet
-                      </dd>
+                      <dd className="font-semibold">{selectedListing.min_order_qty ?? 5} adet</dd>
                     </div>
                     <div>
                       <dt className="text-slate-400">Stok / Adet</dt>
-                      <dd className="font-semibold text-white">
-                        {selectedListing.stock_qty ?? 20} adet
+                      <dd className="font-semibold">{selectedListing.stock_qty ?? 20} adet</dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">Kozmetik</dt>
+                      <dd className="font-semibold">{selectedListing.cosmetic_grade || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">IMEI Beyanı</dt>
+                      <dd className="font-semibold">
+                        {selectedListing.imei_checked ? "Kontrol Edildi" : "Beyan Yok"}
                       </dd>
                     </div>
                   </dl>
                 </div>
 
-                <div className="rounded-xl border border-violet-500/25 bg-[#0b071c] p-4 text-xs">
-                  <p className="font-bold text-violet-200">Bayi / Satıcı Bilgisi</p>
-                  <p className="mt-1 text-slate-300">
-                    Konum: {selectedListing.city} / {selectedListing.district}
-                  </p>
-                  <p className="mt-1 text-slate-300">
-                    Hesap:{" "}
-                    {selectedListing.user_id
-                      ? `Onaylı Üye (${selectedListing.user_id.slice(0, 8)})`
-                      : "CEPIO B2B"}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedListing.phone && (
-                      <a
-                        href={`tel:${selectedListing.phone}`}
-                        className="rounded-lg bg-violet-600 px-3 py-1.5 font-semibold text-white hover:bg-violet-500"
-                      >
-                        Ara: {selectedListing.phone}
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInquiryQty(String(selectedListing.min_order_qty ?? 5));
-                        setInquiryNote("");
-                        setInquirySent(false);
-                        setModal("inquiry");
-                      }}
-                      className="rounded-lg bg-amber-400 px-3 py-1.5 font-extrabold text-slate-950 hover:bg-amber-300"
+                <div className="flex flex-wrap gap-2">
+                  {selectedListing.phone && (
+                    <a
+                      href={`tel:${selectedListing.phone}`}
+                      className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold"
                     >
-                      Talep Oluştur
-                    </button>
-                  </div>
+                      Ara: {selectedListing.phone}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInquiryQty(String(selectedListing.min_order_qty ?? 5));
+                      setInquiryNote("");
+                      setInquirySent(false);
+                      setModal("inquiry");
+                    }}
+                    className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950"
+                  >
+                    Talep Oluştur
+                  </button>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border border-white/10 bg-[#0b071c] p-4">
-              <p className="text-xs font-bold text-violet-200">
-                Lot / Talep Açıklaması
-              </p>
-              <p className="mt-1.5 whitespace-pre-line text-sm text-slate-200">
-                {selectedListing.description || "Açıklama girilmemiş."}
-              </p>
+            <div className="mt-5 rounded-xl border border-white/10 bg-[#0b071c] p-4 text-sm text-slate-200">
+              {selectedListing.description || "Açıklama girilmemiş."}
             </div>
 
             <div className="mt-5 rounded-xl border border-violet-500/30 bg-[#0b071c] p-4">
-              <p className="text-xs font-bold text-amber-300">
-                Alıcı – Satıcı Mesaj Kutusu
-              </p>
+              <p className="text-xs font-bold text-amber-300">Alıcı – Satıcı Mesaj Kutusu</p>
               {detailMsgFeedback && (
                 <p className="mt-2 text-xs text-emerald-300">{detailMsgFeedback}</p>
               )}
               <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
                 {detailMessages.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    Henüz mesaj yok. Lot adedi, fatura veya teslimat için mesaj
-                    yazabilirsin.
-                  </p>
+                  <p className="text-xs text-slate-400">Henüz mesaj yok.</p>
                 ) : (
                   detailMessages.map((m) => (
                     <div
                       key={m.id}
                       className="rounded-lg border border-white/10 bg-[#130d29] p-2.5 text-xs"
                     >
-                      <div className="flex justify-between text-slate-400">
-                        <span className="font-semibold text-violet-200">
-                          {m.sender}
-                        </span>
-                        <span>
-                          {new Date(m.created_at).toLocaleTimeString("tr-TR")}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-slate-100">{m.body}</p>
+                      <span className="font-semibold text-violet-200">{m.sender}: </span>
+                      <span>{m.body}</span>
                     </div>
                   ))
                 )}
               </div>
-              <form
-                onSubmit={handleSendDetailMessage}
-                className="mt-3 flex gap-2"
-              >
+              <form onSubmit={handleSendDetailMessage} className="mt-3 flex gap-2">
                 <input
                   type="text"
                   value={detailMsgInput}
                   onChange={(e) => setDetailMsgInput(e.target.value)}
-                  placeholder="Satıcıya veya alıcıya mesaj yazın..."
-                  className="flex-1 rounded-xl border border-violet-500/35 bg-[#130d29] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none focus:border-amber-400"
+                  placeholder="Mesaj yazın..."
+                  className="flex-1 rounded-xl border border-violet-500/35 bg-[#130d29] px-3 py-2 text-sm text-white"
                 />
                 <button
                   type="submit"
                   disabled={detailMsgBusy}
-                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
                 >
-                  {detailMsgBusy ? "Gönderiliyor..." : "Gönder"}
+                  {detailMsgBusy ? "..." : "Gönder"}
                 </button>
               </form>
             </div>
@@ -1182,21 +1118,20 @@ export default function ToptanPage() {
       {/* Hızlı Talep Modalı */}
       {modal === "inquiry" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-violet-500/40 bg-[#130d29] p-6">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-bold">Talep Oluştur</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs"
+                className="rounded border border-white/20 px-2.5 py-1 text-xs"
               >
                 Kapat
               </button>
             </div>
-            <p className="mb-3 text-xs text-slate-300">{selectedListing.title}</p>
             {inquirySent ? (
               <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 p-4 text-sm text-emerald-200">
-                Talebiniz alındı. İlan sahibi en kısa sürede dönüş yapacaktır.
+                Talebiniz alındı.
               </div>
             ) : (
               <form
@@ -1211,19 +1146,18 @@ export default function ToptanPage() {
                   min={1}
                   value={inquiryQty}
                   onChange={(e) => setInquiryQty(e.target.value)}
-                  placeholder="Talep Edilen Adet"
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
                 />
                 <textarea
                   rows={3}
                   value={inquiryNote}
                   onChange={(e) => setInquiryNote(e.target.value)}
-                  placeholder="Teslimat, fatura veya teklif notunuz..."
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
+                  placeholder="Teslimat veya teklif notu..."
+                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white hover:bg-violet-500"
+                  className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold"
                 >
                   Talebi Gönder
                 </button>
@@ -1241,9 +1175,7 @@ export default function ToptanPage() {
             className="w-full max-w-lg space-y-3 rounded-2xl border border-amber-400/40 bg-[#130d29] p-6"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-amber-300">
-                2 Saatlik Acil Talep Aç
-              </h2>
+              <h2 className="text-lg font-bold text-amber-300">2 Saatlik Acil Talep Aç</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
@@ -1264,14 +1196,26 @@ export default function ToptanPage() {
                 <option value="wearable">Giyilebilir</option>
                 <option value="repair">Servis Parça</option>
               </select>
-              <input
-                type="text"
-                required
-                value={uBrand}
-                onChange={(e) => setUBrand(e.target.value)}
-                placeholder="Marka (Apple, Samsung...)"
+              <select
+                value={uBrandSel}
+                onChange={(e) => setUBrandSel(e.target.value)}
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
+              >
+                {BRAND_CATALOG.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+              {uBrandSel === "Diğer (Elle Yaz)" && (
+                <input
+                  type="text"
+                  value={uBrandCustom}
+                  onChange={(e) => setUBrandCustom(e.target.value)}
+                  placeholder="Marka yazın..."
+                  className="col-span-2 rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                />
+              )}
               <input
                 type="text"
                 required
@@ -1298,19 +1242,39 @@ export default function ToptanPage() {
                 placeholder="Hedef Fiyat (TL)"
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
               />
+              <select
+                value={uCitySel}
+                onChange={(e) => setUCitySel(e.target.value)}
+                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              >
+                {CITY_CATALOG.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              {uCitySel === "Diğer (Elle Yaz)" && (
+                <input
+                  type="text"
+                  value={uCityCustom}
+                  onChange={(e) => setUCityCustom(e.target.value)}
+                  placeholder="İl yazın..."
+                  className="col-span-2 rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                />
+              )}
               <input
                 type="text"
-                value={uCity}
-                onChange={(e) => setUCity(e.target.value)}
-                placeholder="İl"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                value={uDistrict}
+                onChange={(e) => setUDistrict(e.target.value)}
+                placeholder="İlçe"
+                className="col-span-2 rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
               />
             </div>
             <textarea
               rows={2}
               value={uNote}
               onChange={(e) => setUNote(e.target.value)}
-              placeholder="Acil müşteri / fatura / teslim notu..."
+              placeholder="Acil not..."
               className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
             />
             <button
@@ -1318,9 +1282,7 @@ export default function ToptanPage() {
               disabled={submitting}
               className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950"
             >
-              {submitting
-                ? "Gönderiliyor..."
-                : "Onayla ve Eşleşenlere Gönder (2 Saat)"}
+              {submitting ? "Gönderiliyor..." : "Onayla ve Eşleşenlere Gönder (2 Saat)"}
             </button>
           </form>
         </div>
@@ -1343,10 +1305,6 @@ export default function ToptanPage() {
                 Kapat
               </button>
             </div>
-            <p className="text-xs text-slate-300">
-              {selectedUrgent.brand} {selectedUrgent.model} • {selectedUrgent.qty}{" "}
-              adet
-            </p>
             {formError && <p className="text-xs text-rose-300">{formError}</p>}
             <input
               type="text"
@@ -1393,13 +1351,13 @@ export default function ToptanPage() {
               rows={2}
               value={oNote}
               onChange={(e) => setONote(e.target.value)}
-              placeholder="Kurye / elden teslim notu..."
+              placeholder="Teslim notu..."
               className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white"
+              className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold"
             >
               {submitting ? "Gönderiliyor..." : "Teklifi İlet"}
             </button>
@@ -1407,7 +1365,7 @@ export default function ToptanPage() {
         </div>
       )}
 
-      {/* Onay Sonrası Özel Mesajlaşma */}
+      {/* Özel Mesajlaşma */}
       {modal === "urgent_thread" && selectedUrgent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-amber-400/40 bg-[#130d29] p-6">
@@ -1424,28 +1382,17 @@ export default function ToptanPage() {
               </button>
             </div>
             <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
-              {urgentMessages.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  Henüz mesaj yok. Teslimat ve fatura detayını buradan yazın.
-                </p>
-              ) : (
-                urgentMessages.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs"
-                  >
-                    <p className="font-semibold text-violet-200">
-                      {m.sender_label}
-                    </p>
-                    <p className="mt-1 text-white">{m.body}</p>
-                  </div>
-                ))
-              )}
+              {urgentMessages.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs"
+                >
+                  <p className="font-semibold text-violet-200">{m.sender_label}</p>
+                  <p className="mt-1 text-white">{m.body}</p>
+                </div>
+              ))}
             </div>
-            <form
-              onSubmit={handleSendUrgentMessage}
-              className="mt-3 flex gap-2"
-            >
+            <form onSubmit={handleSendUrgentMessage} className="mt-3 flex gap-2">
               <input
                 type="text"
                 value={msgText}
@@ -1469,12 +1416,9 @@ export default function ToptanPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={(e) =>
-              handleCreateMarket(
-                e,
-                modal === "create_buy_request" ? "buy" : "sell"
-              )
+              handleCreateMarket(e, modal === "create_buy_request" ? "buy" : "sell")
             }
-            className="w-full max-w-lg space-y-3 rounded-2xl border border-violet-500/40 bg-[#130d29] p-6"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto space-y-3 rounded-2xl border border-violet-500/40 bg-[#130d29] p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">
@@ -1512,14 +1456,26 @@ export default function ToptanPage() {
                 placeholder="Birim Fiyat (TL)"
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
               />
-              <input
-                type="text"
-                required
-                value={fBrand}
-                onChange={(e) => setFBrand(e.target.value)}
-                placeholder="Marka"
+              <select
+                value={fBrandSel}
+                onChange={(e) => setFBrandSel(e.target.value)}
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
+              >
+                {BRAND_CATALOG.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+              {fBrandSel === "Diğer (Elle Yaz)" && (
+                <input
+                  type="text"
+                  value={fBrandCustom}
+                  onChange={(e) => setFBrandCustom(e.target.value)}
+                  placeholder="Marka yazın..."
+                  className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                />
+              )}
               <input
                 type="text"
                 required
@@ -1544,13 +1500,46 @@ export default function ToptanPage() {
                 placeholder="Stok"
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
               />
-              <input
-                type="text"
-                value={fCity}
-                onChange={(e) => setFCity(e.target.value)}
-                placeholder="İl"
+              <select
+                value={fCosmetic}
+                onChange={(e) => setFCosmetic(e.target.value)}
                 className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
-              />
+              >
+                <option value="A+ (Kutusundan Çıkmış Gibi)">A+ (Kutusundan Çıkmış Gibi)</option>
+                <option value="A (Çok Temiz)">A (Çok Temiz)</option>
+                <option value="B (Kılcal Çizikli)">B (Kılcal Çizikli)</option>
+                <option value="C (Kozmetik Yıpranmalı)">C (Kozmetik Yıpranmalı)</option>
+              </select>
+              <select
+                value={fReplacedParts}
+                onChange={(e) => setFReplacedParts(e.target.value)}
+                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              >
+                <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
+                <option value="Pil Değişmiş">Pil Değişmiş</option>
+                <option value="Ekran Değişmiş">Ekran Değişmiş</option>
+                <option value="Birden Fazla Parça Değişmiş">Birden Fazla Parça Değişmiş</option>
+              </select>
+              <select
+                value={fCitySel}
+                onChange={(e) => setFCitySel(e.target.value)}
+                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              >
+                {CITY_CATALOG.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              {fCitySel === "Diğer (Elle Yaz)" && (
+                <input
+                  type="text"
+                  value={fCityCustom}
+                  onChange={(e) => setFCityCustom(e.target.value)}
+                  placeholder="İl yazın..."
+                  className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                />
+              )}
               <input
                 type="text"
                 value={fDistrict}
@@ -1567,18 +1556,28 @@ export default function ToptanPage() {
               placeholder="Fatura, garanti, koli detayı..."
               className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
             />
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={fHasInvoice}
-                onChange={(e) => setFHasInvoice(e.target.checked)}
-              />
-              Faturalı
-            </label>
+            <div className="flex flex-wrap gap-4 text-xs">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={fHasInvoice}
+                  onChange={(e) => setFHasInvoice(e.target.checked)}
+                />
+                Faturalı
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={fImeiChecked}
+                  onChange={(e) => setFImeiChecked(e.target.checked)}
+                />
+                IMEI Kontrol Edildi
+              </label>
+            </div>
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white"
+              className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold"
             >
               {submitting ? "Kaydediliyor..." : "Yayınla"}
             </button>
