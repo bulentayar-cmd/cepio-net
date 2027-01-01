@@ -65,7 +65,7 @@ interface UrgentOffer {
   request_id: string;
   supplier_id: string;
   supplier_company: string;
-  supplier_phone: string;
+  supplier_phone: string | null;
   supplier_city: string;
   unit_price: number;
   available_qty: number;
@@ -183,6 +183,7 @@ export default function ToptanPage() {
   const [inquiryQty, setInquiryQty] = useState("1");
   const [inquiryOrderMode, setInquiryOrderMode] = useState<"low_qty" | "lot">("low_qty");
   const [inquiryNote, setInquiryNote] = useState("");
+  const [inquiryBusy, setInquiryBusy] = useState(false);
   const [inquirySent, setInquirySent] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -234,11 +235,16 @@ export default function ToptanPage() {
     return () => window.clearInterval(t);
   }, []);
 
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
   const loadAll = useCallback(async (uid: string) => {
-    const [lRes, rRes, oRes, pRes] = await Promise.all([
+    const [lRes, rRes, oMaskedRes, pRes] = await Promise.all([
       supabase.from("listings").select("*").order("created_at", { ascending: false }),
       supabase.from("urgent_requests").select("*").order("created_at", { ascending: false }),
-      supabase.from("urgent_offers").select("*").order("created_at", { ascending: true }),
+      supabase.from("urgent_offers_masked").select("*").order("created_at", { ascending: true }),
       supabase.from("supplier_preferences").select("*").eq("user_id", uid).maybeSingle(),
     ]);
 
@@ -258,7 +264,15 @@ export default function ToptanPage() {
       );
       setUrgentRequests(rows.filter((r) => r.status !== "expired"));
     }
-    if (!oRes.error && oRes.data) setUrgentOffers(oRes.data as UrgentOffer[]);
+    if (!oMaskedRes.error && oMaskedRes.data) {
+      setUrgentOffers(oMaskedRes.data as UrgentOffer[]);
+    } else {
+      const { data: oFallback } = await supabase
+        .from("urgent_offers")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (oFallback) setUrgentOffers(oFallback as UrgentOffer[]);
+    }
     if (!pRes.error && pRes.data) setMyPref(pRes.data as SupplierPref);
   }, []);
 
@@ -285,11 +299,6 @@ export default function ToptanPage() {
       listener.subscription.unsubscribe();
     };
   }, [loadAll]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 3500);
-  };
 
   const openListingDetail = async (item: WholesaleListing) => {
     setSelectedListing(item);
@@ -340,16 +349,7 @@ export default function ToptanPage() {
         .single();
 
       if (error) {
-        setDetailMessages((prev) => [
-          ...prev,
-          {
-            id: `local-${Date.now()}`,
-            sender: senderLabel,
-            body: text,
-            created_at: new Date().toISOString(),
-          },
-        ]);
-        setDetailMsgFeedback("Mesaj ekrana eklendi (veritabanı yazma izni bekleniyor).");
+        setDetailMsgFeedback(`Mesaj kaydedilemedi: ${error.message}`);
       } else if (data) {
         setDetailMessages((prev) => [
           ...prev,
@@ -361,10 +361,34 @@ export default function ToptanPage() {
           },
         ]);
         setDetailMsgFeedback("Mesaj iletildi.");
+        setDetailMsgInput("");
       }
-      setDetailMsgInput("");
     } finally {
       setDetailMsgBusy(false);
+    }
+  };
+
+  const handleSubmitInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !selectedListing) return;
+    setInquiryBusy(true);
+    try {
+      const { error } = await supabase.from("b2b_inquiries").insert({
+        listing_id: String(selectedListing.id),
+        buyer_id: currentUser.id,
+        buyer_email: currentUser.email ?? null,
+        order_mode: inquiryOrderMode,
+        qty: Math.max(1, Number(inquiryQty) || 1),
+        note: inquiryNote.trim(),
+        status: "pending",
+      });
+      if (error) {
+        showToast(`Talep kaydedilemedi: ${error.message}`);
+        return;
+      }
+      setInquirySent(true);
+    } finally {
+      setInquiryBusy(false);
     }
   };
 
@@ -483,27 +507,23 @@ export default function ToptanPage() {
     setFormError(null);
     setSubmitting(true);
     try {
-      const { data, error } = await supabase
-        .from("urgent_offers")
-        .insert({
-          request_id: selectedUrgent.id,
-          supplier_id: currentUser.id,
-          supplier_company:
-            oCompany.trim() || currentUser.email?.split("@")[0] || "Tedarikçi",
-          supplier_phone: oPhone.trim(),
-          supplier_city: oCity.trim() || "İstanbul",
-          unit_price: Number(oPrice),
-          available_qty: Math.max(1, Number(oQty) || 1),
-          delivery_note: oNote.trim(),
-          status: "pending",
-        })
-        .select("*")
-        .single();
+      const { error } = await supabase.from("urgent_offers").insert({
+        request_id: selectedUrgent.id,
+        supplier_id: currentUser.id,
+        supplier_company:
+          oCompany.trim() || currentUser.email?.split("@")[0] || "Tedarikçi",
+        supplier_phone: oPhone.trim(),
+        supplier_city: oCity.trim() || "İstanbul",
+        unit_price: Number(oPrice),
+        available_qty: Math.max(1, Number(oQty) || 1),
+        delivery_note: oNote.trim(),
+        status: "pending",
+      });
       if (error) {
         setFormError(error.message);
         return;
       }
-      if (data) setUrgentOffers((prev) => [...prev, data as UrgentOffer]);
+      await loadAll(currentUser.id);
       setModal(null);
       showToast("Maskeli teklifiniz iletildi.");
     } finally {
@@ -536,20 +556,7 @@ export default function ToptanPage() {
       .update({ status: "matched", accepted_offer_id: offer.id })
       .eq("id", req.id);
 
-    setUrgentOffers((prev) =>
-      prev.map((o) =>
-        o.request_id !== req.id
-          ? o
-          : o.id === offer.id
-          ? { ...o, status: "accepted" }
-          : { ...o, status: "rejected" }
-      )
-    );
-    setUrgentRequests((prev) =>
-      prev.map((r) =>
-        r.id === req.id ? { ...r, status: "matched", accepted_offer_id: offer.id } : r
-      )
-    );
+    await loadAll(currentUser.id);
     setSelectedUrgent({ ...req, status: "matched", accepted_offer_id: offer.id });
     showToast(`${offer.supplier_company} teklifi onaylandı.`);
   };
@@ -1148,16 +1155,10 @@ export default function ToptanPage() {
             </div>
             {inquirySent ? (
               <div className="rounded-xl border border-emerald-400 bg-emerald-50 p-4 text-sm font-bold text-emerald-900">
-                Talebiniz satıcıya iletildi ({inquiryOrderMode === "low_qty" ? "Düşük Adet / Numune" : "Lot Siparişi"} • {inquiryQty} adet).
+                Talebiniz veritabanına kaydedildi ({inquiryOrderMode === "low_qty" ? "Düşük Adet / Numune" : "Lot Siparişi"} • {inquiryQty} adet).
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setInquirySent(true);
-                }}
-                className="space-y-3"
-              >
+              <form onSubmit={handleSubmitInquiry} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -1205,9 +1206,10 @@ export default function ToptanPage() {
                 />
                 <button
                   type="submit"
+                  disabled={inquiryBusy}
                   className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
                 >
-                  Talebi Gönder
+                  {inquiryBusy ? "Kaydediliyor..." : "Talebi Gönder"}
                 </button>
               </form>
             )}
