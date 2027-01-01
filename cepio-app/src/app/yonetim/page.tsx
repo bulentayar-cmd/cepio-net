@@ -69,7 +69,7 @@ export default function YonetimPage() {
 
   if (!checked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070514] text-sm text-slate-300">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F7FB] text-sm text-slate-300">
         Yetki kontrol ediliyor...
       </div>
     );
@@ -77,9 +77,9 @@ export default function YonetimPage() {
 
   if (!isAdminUser(user)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070514] px-4 text-slate-100">
-        <div className="w-full max-w-md rounded-2xl border border-rose-500/35 bg-[#120c26] p-6 text-center space-y-4">
-          <h1 className="text-lg font-bold text-rose-300">Yönetici Erişimi Gerekli</h1>
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F7FB] px-4 text-slate-100">
+        <div className="w-full max-w-md rounded-2xl border border-rose-500/35 bg-white p-6 text-center space-y-4">
+          <h1 className="text-lg font-bold text-rose-700">Yönetici Erişimi Gerekli</h1>
           <p className="text-xs text-slate-400">
             Master mağaza kaydı ve toplu ilan aktarımı yalnızca yönetici hesabına açıktır.
           </p>
@@ -96,11 +96,11 @@ export default function YonetimPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070514] text-slate-100 px-4 py-6">
+    <div className="min-h-screen bg-[#f6f7fb] text-slate-900 px-4 py-6">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-500/20 pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-200 pb-4">
           <div>
-            <h1 className="text-xl font-extrabold text-white">CEPIO Yönetim Paneli</h1>
+            <h1 className="text-xl font-extrabold text-slate-900">CEPIO Yönetim Paneli</h1>
             <p className="text-xs text-slate-400">
               İlk 50 mağaza, toptancı ve aksesuarcı için yönetici master kayıt alanı
             </p>
@@ -116,14 +116,14 @@ export default function YonetimPage() {
             <button
               type="button"
               onClick={() => router.push("/toptan")}
-              className="rounded-xl border border-violet-500/40 bg-[#130e2a] px-3.5 py-2 text-xs font-semibold"
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold"
             >
               Toptan Pazar
             </button>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="rounded-xl border border-white/15 px-3.5 py-2 text-xs text-slate-300"
+              className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-300"
             >
               Perakende
             </button>
@@ -131,14 +131,14 @@ export default function YonetimPage() {
         </header>
 
         {toast && (
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-200">
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             {toast}
           </div>
         )}
 
-        <section className="rounded-2xl border border-violet-500/25 bg-[#120c26] p-5">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-amber-300">
+            <h2 className="text-sm font-bold text-amber-700">
               Kayıtlı Master Mağazalar ({merchants.length})
             </h2>
           </div>
@@ -151,12 +151,12 @@ export default function YonetimPage() {
               {merchants.map((m) => (
                 <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div>
-                    <p className="font-bold text-white">{m.store_name}</p>
+                    <p className="font-bold text-slate-900">{m.store_name}</p>
                     <p className="text-slate-400">
                       {m.store_type} • {m.city} / {m.district}
                     </p>
                   </div>
-                  <span className="text-violet-300">{m.phone || "Telefon yok"}</span>
+                  <span className="text-violet-700">{m.phone || "Telefon yok"}</span>
                 </div>
               ))}
             </div>

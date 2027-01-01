@@ -610,7 +610,7 @@ export default function ToptanPage() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070514] text-slate-300 text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F7FB] text-slate-300 text-sm">
         Yükleniyor...
       </div>
     );
@@ -618,15 +618,15 @@ export default function ToptanPage() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-[#070514] text-slate-100 px-4 py-8">
+      <div className="min-h-screen bg-[#f6f7fb] text-slate-900 px-4 py-8">
         <div className="mx-auto max-w-5xl">
           <form
             onSubmit={handleLogin}
-            className="mx-auto max-w-md rounded-2xl border border-amber-400/35 bg-[#120c26] p-6 shadow-2xl"
+            className="mx-auto max-w-md rounded-2xl border border-amber-300 bg-white p-6 shadow-2xl"
           >
-            <h1 className="text-lg font-bold text-amber-300">Toptan (B2B) Giriş</h1>
+            <h1 className="text-lg font-bold text-amber-700">Toptan (B2B) Giriş</h1>
             {loginError && (
-              <div className="mt-3 rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+              <div className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">
                 {loginError}
               </div>
             )}
@@ -636,7 +636,7 @@ export default function ToptanPage() {
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
               placeholder="Onaylı E-posta"
-              className="mt-4 w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm"
+              className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
             <input
               type="password"
@@ -644,7 +644,7 @@ export default function ToptanPage() {
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Şifre"
-              className="mt-3 w-full rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2.5 text-sm"
+              className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
             <button
               type="submit"
@@ -656,7 +656,7 @@ export default function ToptanPage() {
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="mt-3 w-full rounded-xl border border-white/15 py-2 text-xs text-slate-300"
+              className="mt-3 w-full rounded-xl border border-slate-200 py-2 text-xs text-slate-300"
             >
               Perakende Vitrine Dön
             </button>
@@ -667,8 +667,8 @@ export default function ToptanPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#070514] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-violet-500/20 bg-[#0b071d]/95 backdrop-blur">
+    <div className="min-h-screen flex flex-col bg-[#f6f7fb] text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-violet-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-extrabold text-white">
@@ -680,7 +680,7 @@ export default function ToptanPage() {
               className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                 section === "market"
                   ? "bg-violet-600 text-white"
-                  : "bg-[#130e2a] text-slate-300"
+                  : "bg-white text-slate-300"
               }`}
             >
               Toptan Pazar
@@ -691,7 +691,7 @@ export default function ToptanPage() {
               className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                 section === "urgent"
                   ? "bg-amber-400 text-slate-950"
-                  : "bg-amber-500/15 text-amber-200"
+                  : "bg-amber-100 text-amber-800"
               }`}
             >
               Acil Havuz (2 Saat) • {visibleUrgent.length}
@@ -702,7 +702,7 @@ export default function ToptanPage() {
             <button
               type="button"
               onClick={() => setPrefsOpen(true)}
-              className="rounded-lg border border-violet-400/40 bg-[#130e2a] px-3 py-2 text-xs font-semibold text-violet-200"
+              className="rounded-lg border border-violet-400/40 bg-white px-3 py-2 text-xs font-semibold text-violet-800"
             >
               Eşleşme Seçimim
             </button>
@@ -732,14 +732,14 @@ export default function ToptanPage() {
                 setFormError(null);
                 setModal("create_buy_request");
               }}
-              className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
             >
               + Alış Talebi
             </button>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-300"
             >
               Perakende
             </button>
@@ -749,7 +749,7 @@ export default function ToptanPage() {
                 await supabase.auth.signOut();
                 router.push("/");
               }}
-              className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200"
+              className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-800"
             >
               Çıkış
             </button>
@@ -759,7 +759,7 @@ export default function ToptanPage() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
         {toast && (
-          <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-200">
+          <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             {toast}
           </div>
         )}
@@ -779,7 +779,7 @@ export default function ToptanPage() {
             </div>
 
             {visibleUrgent.length === 0 ? (
-              <div className="rounded-2xl border border-violet-500/25 bg-[#120c26] p-10 text-center text-sm text-slate-400">
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
                 Aktif 2 saatlik acil talep bulunmuyor.
               </div>
             ) : (
@@ -792,7 +792,7 @@ export default function ToptanPage() {
                   return (
                     <article
                       key={req.id}
-                      className="rounded-2xl border border-violet-500/30 bg-[#120c26] p-5"
+                      className="rounded-2xl border border-slate-200 bg-white p-5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">
@@ -805,26 +805,26 @@ export default function ToptanPage() {
                         </span>
                       </div>
 
-                      <h2 className="mt-2 text-base font-bold text-white">
+                      <h2 className="mt-2 text-base font-bold text-slate-900">
                         {req.brand} {req.model} • {req.qty} adet
                       </h2>
-                      <p className="text-xs text-violet-300">
+                      <p className="text-xs text-violet-700">
                         Hedef: {Number(req.target_price).toLocaleString("tr-TR")} TL / adet • Açan: {req.requester_label}
                       </p>
 
-                      <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
+                      <div className="mt-4 space-y-2 border-t border-slate-200 pt-3">
                         {offers.map((off, idx) => {
                           const revealed =
                             off.status === "accepted" || off.supplier_id === currentUser.id;
                           return (
                             <div
                               key={off.id}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
                             >
                               <div>
-                                <p className="font-bold text-white">
+                                <p className="font-bold text-slate-900">
                                   {revealed ? off.supplier_company : `Maskeli Teklif #${idx + 1}`}{" "}
-                                  <span className="text-amber-300">
+                                  <span className="text-amber-700">
                                     • {Number(off.unit_price).toLocaleString("tr-TR")} TL
                                   </span>
                                 </p>
@@ -870,7 +870,7 @@ export default function ToptanPage() {
                           <button
                             type="button"
                             onClick={() => void openUrgentThread(req)}
-                            className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200"
+                            className="rounded-lg border border-amber-400/50 bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800"
                           >
                             Özel Mesajlaşma
                           </button>
@@ -900,7 +900,7 @@ export default function ToptanPage() {
                     type="button"
                     onClick={() => setActiveTab(k)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                      activeTab === k ? "bg-violet-600 text-white" : "bg-[#130e2a] text-slate-300"
+                      activeTab === k ? "bg-violet-600 text-white" : "bg-white text-slate-300"
                     }`}
                   >
                     {lbl}
@@ -912,7 +912,7 @@ export default function ToptanPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Marka, model veya il ara..."
-                className="w-60 rounded-xl border border-violet-500/30 bg-[#130e2a] px-3 py-2 text-xs"
+                className="w-60 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               />
             </div>
 
@@ -921,28 +921,28 @@ export default function ToptanPage() {
                 <article
                   key={item.id}
                   onClick={() => void openListingDetail(item)}
-                  className="cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] p-4 hover:border-violet-400/70"
+                  className="cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 hover:border-violet-400/70"
                 >
-                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-700">
                     <span>{item.trade_type === "buy" ? "ALIŞ TALEBİ" : "SATIŞ LOTU"}</span>
-                    <span className="text-violet-300">
+                    <span className="text-violet-700">
                       {item.has_invoice ? "Faturalı" : "Belgesiz"}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-base font-bold text-white">{item.title}</h2>
+                  <h2 className="mt-2 text-base font-bold text-slate-900">{item.title}</h2>
                   <p className="mt-1 line-clamp-2 text-xs text-slate-400">
                     {item.description}
                   </p>
-                  <div className="mt-4 flex items-end justify-between border-t border-white/10 pt-3">
+                  <div className="mt-4 flex items-end justify-between border-t border-slate-200 pt-3">
                     <div>
-                      <p className="text-lg font-extrabold text-white">
+                      <p className="text-lg font-extrabold text-slate-900">
                         {Number(item.price).toLocaleString("tr-TR")} TL / adet
                       </p>
                       <p className="text-[11px] text-slate-400">
                         Min {item.min_order_qty ?? 5} • Stok {item.stock_qty ?? 20} • {item.city}/{item.district}
                       </p>
                     </div>
-                    <span className="rounded-lg border border-violet-500/35 px-2.5 py-1 text-xs text-violet-200">
+                    <span className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-violet-800">
                       İncele
                     </span>
                   </div>
@@ -967,11 +967,11 @@ export default function ToptanPage() {
       {/* İncele Detay Modalı */}
       {modal === "detail" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-xl font-bold">{selectedListing.title}</h2>
-                <p className="text-xs text-violet-300">
+                <p className="text-xs text-violet-700">
                   {CATEGORY_LABELS[selectedListing.category] ?? selectedListing.category} •{" "}
                   {selectedListing.city} / {selectedListing.district}
                 </p>
@@ -979,7 +979,7 @@ export default function ToptanPage() {
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded-lg border border-white/20 px-3 py-1.5 text-xs"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
               >
                 Kapat
               </button>
@@ -987,7 +987,7 @@ export default function ToptanPage() {
 
             <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-violet-500/25 bg-[#090517]">
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-[#EEF1F7]">
                   {selectedListing.images?.[detailImageIdx] ? (
                     <img
                       src={selectedListing.images[detailImageIdx]}
@@ -1008,7 +1008,7 @@ export default function ToptanPage() {
                         type="button"
                         onClick={() => setDetailImageIdx(idx)}
                         className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${
-                          detailImageIdx === idx ? "border-amber-400" : "border-white/15"
+                          detailImageIdx === idx ? "border-amber-400" : "border-slate-200"
                         }`}
                       >
                         <img src={img} alt="" className="h-full w-full object-cover" />
@@ -1019,8 +1019,8 @@ export default function ToptanPage() {
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-xl border border-violet-500/25 bg-[#0b071c] p-4">
-                  <p className="text-2xl font-extrabold text-amber-300">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-2xl font-extrabold text-amber-700">
                     {Number(selectedListing.price).toLocaleString("tr-TR")} TL / adet
                   </p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -1070,14 +1070,14 @@ export default function ToptanPage() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border border-white/10 bg-[#0b071c] p-4 text-sm text-slate-200">
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-200">
               {selectedListing.description || "Açıklama girilmemiş."}
             </div>
 
-            <div className="mt-5 rounded-xl border border-violet-500/30 bg-[#0b071c] p-4">
-              <p className="text-xs font-bold text-amber-300">Alıcı – Satıcı Mesaj Kutusu</p>
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-bold text-amber-700">Alıcı – Satıcı Mesaj Kutusu</p>
               {detailMsgFeedback && (
-                <p className="mt-2 text-xs text-emerald-300">{detailMsgFeedback}</p>
+                <p className="mt-2 text-xs text-emerald-700">{detailMsgFeedback}</p>
               )}
               <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
                 {detailMessages.length === 0 ? (
@@ -1086,9 +1086,9 @@ export default function ToptanPage() {
                   detailMessages.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded-lg border border-white/10 bg-[#130d29] p-2.5 text-xs"
+                      className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs"
                     >
-                      <span className="font-semibold text-violet-200">{m.sender}: </span>
+                      <span className="font-semibold text-violet-800">{m.sender}: </span>
                       <span>{m.body}</span>
                     </div>
                   ))
@@ -1100,7 +1100,7 @@ export default function ToptanPage() {
                   value={detailMsgInput}
                   onChange={(e) => setDetailMsgInput(e.target.value)}
                   placeholder="Mesaj yazın..."
-                  className="flex-1 rounded-xl border border-violet-500/35 bg-[#130d29] px-3 py-2 text-sm text-white"
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-white"
                 />
                 <button
                   type="submit"
@@ -1118,19 +1118,19 @@ export default function ToptanPage() {
       {/* Hızlı Talep Modalı */}
       {modal === "inquiry" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-violet-500/40 bg-[#130d29] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-slate-300 bg-white p-6">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-bold">Talep Oluştur</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-white/20 px-2.5 py-1 text-xs"
+                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
               >
                 Kapat
               </button>
             </div>
             {inquirySent ? (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 p-4 text-sm text-emerald-200">
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-50 p-4 text-sm text-emerald-800">
                 Talebiniz alındı.
               </div>
             ) : (
@@ -1146,14 +1146,14 @@ export default function ToptanPage() {
                   min={1}
                   value={inquiryQty}
                   onChange={(e) => setInquiryQty(e.target.value)}
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
                 />
                 <textarea
                   rows={3}
                   value={inquiryNote}
                   onChange={(e) => setInquiryNote(e.target.value)}
                   placeholder="Teslimat veya teklif notu..."
-                  className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
@@ -1172,24 +1172,24 @@ export default function ToptanPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleCreateUrgent}
-            className="w-full max-w-lg space-y-3 rounded-2xl border border-amber-400/40 bg-[#130d29] p-6"
+            className="w-full max-w-lg space-y-3 rounded-2xl border border-amber-300 bg-white p-6"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-amber-300">2 Saatlik Acil Talep Aç</h2>
+              <h2 className="text-lg font-bold text-amber-700">2 Saatlik Acil Talep Aç</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-white/20 px-2 py-1 text-xs"
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
               >
                 Kapat
               </button>
             </div>
-            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            {formError && <p className="text-xs text-rose-700">{formError}</p>}
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={uCat}
                 onChange={(e) => setUCat(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 <option value="lot">Telefon Lot</option>
                 <option value="accessory">Aksesuar Koli</option>
@@ -1199,7 +1199,7 @@ export default function ToptanPage() {
               <select
                 value={uBrandSel}
                 onChange={(e) => setUBrandSel(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 {BRAND_CATALOG.map((b) => (
                   <option key={b} value={b}>
@@ -1213,7 +1213,7 @@ export default function ToptanPage() {
                   value={uBrandCustom}
                   onChange={(e) => setUBrandCustom(e.target.value)}
                   placeholder="Marka yazın..."
-                  className="col-span-2 rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="col-span-2 rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm"
                 />
               )}
               <input
@@ -1222,7 +1222,7 @@ export default function ToptanPage() {
                 value={uModel}
                 onChange={(e) => setUModel(e.target.value)}
                 placeholder="Model"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1231,7 +1231,7 @@ export default function ToptanPage() {
                 value={uQty}
                 onChange={(e) => setUQty(e.target.value)}
                 placeholder="Adet"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1240,12 +1240,12 @@ export default function ToptanPage() {
                 value={uTargetPrice}
                 onChange={(e) => setUTargetPrice(e.target.value)}
                 placeholder="Hedef Fiyat (TL)"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <select
                 value={uCitySel}
                 onChange={(e) => setUCitySel(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 {CITY_CATALOG.map((c) => (
                   <option key={c} value={c}>
@@ -1259,7 +1259,7 @@ export default function ToptanPage() {
                   value={uCityCustom}
                   onChange={(e) => setUCityCustom(e.target.value)}
                   placeholder="İl yazın..."
-                  className="col-span-2 rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="col-span-2 rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm"
                 />
               )}
               <input
@@ -1267,7 +1267,7 @@ export default function ToptanPage() {
                 value={uDistrict}
                 onChange={(e) => setUDistrict(e.target.value)}
                 placeholder="İlçe"
-                className="col-span-2 rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
             </div>
             <textarea
@@ -1275,7 +1275,7 @@ export default function ToptanPage() {
               value={uNote}
               onChange={(e) => setUNote(e.target.value)}
               placeholder="Acil not..."
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <button
               type="submit"
@@ -1293,33 +1293,33 @@ export default function ToptanPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleSubmitOffer}
-            className="w-full max-w-md space-y-3 rounded-2xl border border-violet-500/40 bg-[#130d29] p-6"
+            className="w-full max-w-md space-y-3 rounded-2xl border border-slate-300 bg-white p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">Maskeli Teklif Ver</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-white/20 px-2 py-1 text-xs"
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
               >
                 Kapat
               </button>
             </div>
-            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            {formError && <p className="text-xs text-rose-700">{formError}</p>}
             <input
               type="text"
               required
               value={oCompany}
               onChange={(e) => setOCompany(e.target.value)}
               placeholder="Mağaza / Toptancı Adı (onayda açılır)"
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={oPhone}
               onChange={(e) => setOPhone(e.target.value)}
               placeholder="Telefon (onayda açılır)"
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -1328,7 +1328,7 @@ export default function ToptanPage() {
                 value={oPrice}
                 onChange={(e) => setOPrice(e.target.value)}
                 placeholder="Birim Teklif (TL)"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1337,7 +1337,7 @@ export default function ToptanPage() {
                 value={oQty}
                 onChange={(e) => setOQty(e.target.value)}
                 placeholder="Hazır Adet"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
             </div>
             <input
@@ -1345,14 +1345,14 @@ export default function ToptanPage() {
               value={oCity}
               onChange={(e) => setOCity(e.target.value)}
               placeholder="İl"
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <textarea
               rows={2}
               value={oNote}
               onChange={(e) => setONote(e.target.value)}
               placeholder="Teslim notu..."
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <button
               type="submit"
@@ -1368,15 +1368,15 @@ export default function ToptanPage() {
       {/* Özel Mesajlaşma */}
       {modal === "urgent_thread" && selectedUrgent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-amber-400/40 bg-[#130d29] p-6">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-amber-300">
+          <div className="w-full max-w-lg rounded-2xl border border-amber-300 bg-white p-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h2 className="text-base font-bold text-amber-700">
                 Özel Mesajlaşma • {selectedUrgent.brand} {selectedUrgent.model}
               </h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-white/20 px-2 py-1 text-xs"
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
               >
                 Kapat
               </button>
@@ -1385,10 +1385,10 @@ export default function ToptanPage() {
               {urgentMessages.map((m) => (
                 <div
                   key={m.id}
-                  className="rounded-xl border border-white/10 bg-[#0b071c] p-3 text-xs"
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
                 >
-                  <p className="font-semibold text-violet-200">{m.sender_label}</p>
-                  <p className="mt-1 text-white">{m.body}</p>
+                  <p className="font-semibold text-violet-800">{m.sender_label}</p>
+                  <p className="mt-1 text-slate-900">{m.body}</p>
                 </div>
               ))}
             </div>
@@ -1398,7 +1398,7 @@ export default function ToptanPage() {
                 value={msgText}
                 onChange={(e) => setMsgText(e.target.value)}
                 placeholder="Mesaj yaz..."
-                className="flex-1 rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <button
                 type="submit"
@@ -1418,7 +1418,7 @@ export default function ToptanPage() {
             onSubmit={(e) =>
               handleCreateMarket(e, modal === "create_buy_request" ? "buy" : "sell")
             }
-            className="max-h-[92vh] w-full max-w-lg overflow-y-auto space-y-3 rounded-2xl border border-violet-500/40 bg-[#130d29] p-6"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto space-y-3 rounded-2xl border border-slate-300 bg-white p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">
@@ -1429,19 +1429,19 @@ export default function ToptanPage() {
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-white/20 px-2 py-1 text-xs"
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
               >
                 Kapat
               </button>
             </div>
-            {formError && <p className="text-xs text-rose-300">{formError}</p>}
+            {formError && <p className="text-xs text-rose-700">{formError}</p>}
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={fCat}
                 onChange={(e) =>
                   setFCat(e.target.value as Exclude<WholesaleCategory, "all">)
                 }
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 <option value="lot">Telefon Lot</option>
                 <option value="accessory">Aksesuar Koli</option>
@@ -1454,12 +1454,12 @@ export default function ToptanPage() {
                 value={fPrice}
                 onChange={(e) => setFPrice(e.target.value)}
                 placeholder="Birim Fiyat (TL)"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <select
                 value={fBrandSel}
                 onChange={(e) => setFBrandSel(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 {BRAND_CATALOG.map((b) => (
                   <option key={b} value={b}>
@@ -1473,7 +1473,7 @@ export default function ToptanPage() {
                   value={fBrandCustom}
                   onChange={(e) => setFBrandCustom(e.target.value)}
                   placeholder="Marka yazın..."
-                  className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm"
                 />
               )}
               <input
@@ -1482,7 +1482,7 @@ export default function ToptanPage() {
                 value={fModel}
                 onChange={(e) => setFModel(e.target.value)}
                 placeholder="Model"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1490,7 +1490,7 @@ export default function ToptanPage() {
                 value={fMinQty}
                 onChange={(e) => setFMinQty(e.target.value)}
                 placeholder="Min Adet"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1498,12 +1498,12 @@ export default function ToptanPage() {
                 value={fStockQty}
                 onChange={(e) => setFStockQty(e.target.value)}
                 placeholder="Stok"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <select
                 value={fCosmetic}
                 onChange={(e) => setFCosmetic(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 <option value="A+ (Kutusundan Çıkmış Gibi)">A+ (Kutusundan Çıkmış Gibi)</option>
                 <option value="A (Çok Temiz)">A (Çok Temiz)</option>
@@ -1513,7 +1513,7 @@ export default function ToptanPage() {
               <select
                 value={fReplacedParts}
                 onChange={(e) => setFReplacedParts(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
                 <option value="Pil Değişmiş">Pil Değişmiş</option>
@@ -1523,7 +1523,7 @@ export default function ToptanPage() {
               <select
                 value={fCitySel}
                 onChange={(e) => setFCitySel(e.target.value)}
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               >
                 {CITY_CATALOG.map((c) => (
                   <option key={c} value={c}>
@@ -1537,7 +1537,7 @@ export default function ToptanPage() {
                   value={fCityCustom}
                   onChange={(e) => setFCityCustom(e.target.value)}
                   placeholder="İl yazın..."
-                  className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm"
+                  className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm"
                 />
               )}
               <input
@@ -1545,7 +1545,7 @@ export default function ToptanPage() {
                 value={fDistrict}
                 onChange={(e) => setFDistrict(e.target.value)}
                 placeholder="İlçe"
-                className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
             </div>
             <textarea
@@ -1554,7 +1554,7 @@ export default function ToptanPage() {
               value={fDesc}
               onChange={(e) => setFDesc(e.target.value)}
               placeholder="Fatura, garanti, koli detayı..."
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
             <div className="flex flex-wrap gap-4 text-xs">
               <label className="flex items-center gap-2">

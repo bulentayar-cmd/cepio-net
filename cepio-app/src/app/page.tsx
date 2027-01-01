@@ -443,8 +443,8 @@ export default function HomePage() {
   }, [listings, activeTab, onlyZeroCondition, selectedBrandKey, city, district, minPrice, maxPrice, search, sort]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#070514] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-violet-500/20 bg-[#0b071d]/95 backdrop-blur">
+    <div className="min-h-screen flex flex-col bg-[#f6f7fb] text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-violet-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <button
@@ -474,7 +474,7 @@ export default function HomePage() {
                 setB2bError(null);
                 setModal("wholesale_login");
               }}
-              className="rounded-lg border border-amber-400/60 bg-amber-500/15 px-3.5 py-2 text-sm font-bold text-amber-200 hover:bg-amber-500/25"
+              className="rounded-lg border border-amber-400/60 bg-amber-100 px-3.5 py-2 text-sm font-bold text-amber-800 hover:bg-amber-200/70"
             >
               Toptan Ürün
             </button>
@@ -495,7 +495,7 @@ export default function HomePage() {
                   await supabase.auth.signOut();
                   setCurrentUser(null);
                 }}
-                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200"
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-800"
               >
                 Çıkış ({currentUser.email?.split("@")[0]})
               </button>
@@ -506,7 +506,7 @@ export default function HomePage() {
                   setFormError(null);
                   setModal("auth");
                 }}
-                className="rounded-lg border border-violet-500/40 bg-[#130e2a] px-3 py-2 text-sm font-medium text-slate-200"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-200"
               >
                 Giriş
               </button>
@@ -517,14 +517,14 @@ export default function HomePage() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
-          <aside className="h-fit rounded-2xl border border-violet-500/25 bg-[#120c26] p-4 lg:sticky lg:top-20 space-y-4">
-            <h2 className="text-sm font-bold text-white">Filtreler</h2>
+          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-4 lg:sticky lg:top-20 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">Filtreler</h2>
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Marka veya model..."
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-white"
             />
             <div className="flex flex-col gap-1.5">
               {(
@@ -542,7 +542,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setActiveTab(key)}
                   className={`rounded-lg px-3 py-1.5 text-left text-xs font-semibold ${
-                    activeTab === key ? "bg-violet-600 text-white" : "bg-[#0b071c] text-slate-300"
+                    activeTab === key ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-300"
                   }`}
                 >
                   {label}
@@ -552,7 +552,7 @@ export default function HomePage() {
             <select
               value={selectedBrandKey}
               onChange={(e) => setSelectedBrandKey(e.target.value)}
-              className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-white"
             >
               <option value="all">Tüm Markalar</option>
               {brandOptions.map((b) => (
@@ -567,14 +567,14 @@ export default function HomePage() {
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
                 placeholder="Min TL"
-                className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-2.5 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm"
               />
               <input
                 type="number"
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
                 placeholder="Max TL"
-                className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-2.5 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm"
               />
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-300">
@@ -589,18 +589,18 @@ export default function HomePage() {
 
           <div>
             {pageError && (
-              <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
+              <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 {pageError}
               </div>
             )}
             {loading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-72 animate-pulse rounded-2xl border border-violet-500/20 bg-[#130e2a]" />
+                  <div key={i} className="h-72 animate-pulse rounded-2xl border border-violet-200 bg-white" />
                 ))}
               </div>
             ) : filteredListings.length === 0 ? (
-              <div className="rounded-2xl border border-violet-500/25 bg-[#130e2a] p-10 text-center text-slate-300">
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-300">
                 Seçili filtrelere uygun perakende ilan bulunamadı.
               </div>
             ) : (
@@ -612,9 +612,9 @@ export default function HomePage() {
                     <article
                       key={item.id}
                       onClick={() => void openDetailModal(item)}
-                      className="group cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[#120c26] transition hover:border-violet-400/70"
+                      className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-violet-400/70"
                     >
-                      <div className="relative aspect-[16/10] w-full bg-[#090517]">
+                      <div className="relative aspect-[16/10] w-full bg-[#EEF1F7]">
                         {cover ? (
                           <img src={cover} alt={item.title} className="h-full w-full object-cover" />
                         ) : (
@@ -627,21 +627,21 @@ export default function HomePage() {
                         )}
                       </div>
                       <div className="p-4">
-                        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase text-violet-300">
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase text-violet-700">
                           <span>{CATEGORY_LABELS[cat] ?? item.category}</span>
                           <span>{item.cosmetic_grade || item.condition || "İkinci El"}</span>
                         </div>
-                        <h2 className="line-clamp-1 text-base font-bold text-white">{item.title}</h2>
+                        <h2 className="line-clamp-1 text-base font-bold text-slate-900">{item.title}</h2>
                         <div className="mt-4 flex items-end justify-between border-t border-violet-500/15 pt-3">
                           <div>
-                            <p className="text-lg font-extrabold text-white">
+                            <p className="text-lg font-extrabold text-slate-900">
                               {Number(item.price).toLocaleString("tr-TR")} TL
                             </p>
                             <p className="text-[11px] text-slate-400">
                               {item.city} / {item.district}
                             </p>
                           </div>
-                          <span className="rounded-lg border border-violet-500/35 px-2.5 py-1.5 text-xs font-medium text-violet-200">
+                          <span className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-violet-800">
                             İncele
                           </span>
                         </div>
@@ -658,22 +658,22 @@ export default function HomePage() {
       {/* İncele Detay Modalı */}
       {modal === "detail" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-xl font-bold">{selectedListing.title}</h2>
-                <p className="text-xs text-violet-300">
+                <p className="text-xs text-violet-700">
                   {selectedListing.city} / {selectedListing.district}
                 </p>
               </div>
-              <button type="button" onClick={() => setModal(null)} className="rounded-lg border border-white/20 px-3 py-1.5 text-xs">
+              <button type="button" onClick={() => setModal(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs">
                 Kapat
               </button>
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-violet-500/25 bg-[#090517]">
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-[#EEF1F7]">
                   {selectedListing.images?.[detailImageIdx] ? (
                     <img src={selectedListing.images[detailImageIdx]} alt={selectedListing.title} className="h-full w-full object-cover" />
                   ) : (
@@ -683,7 +683,7 @@ export default function HomePage() {
                 {selectedListing.images && selectedListing.images.length > 1 && (
                   <div className="mt-2 flex gap-2 overflow-x-auto">
                     {selectedListing.images.map((img, idx) => (
-                      <button key={`${img}-${idx}`} type="button" onClick={() => setDetailImageIdx(idx)} className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${detailImageIdx === idx ? "border-amber-400" : "border-white/15"}`}>
+                      <button key={`${img}-${idx}`} type="button" onClick={() => setDetailImageIdx(idx)} className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border ${detailImageIdx === idx ? "border-amber-400" : "border-slate-200"}`}>
                         <img src={img} alt="" className="h-full w-full object-cover" />
                       </button>
                     ))}
@@ -692,8 +692,8 @@ export default function HomePage() {
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-xl border border-violet-500/25 bg-[#0b071c] p-4">
-                  <p className="text-2xl font-extrabold text-amber-300">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-2xl font-extrabold text-amber-700">
                     {Number(selectedListing.price).toLocaleString("tr-TR")} TL
                   </p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -728,16 +728,16 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border border-violet-500/30 bg-[#0b071c] p-4">
-              <p className="text-xs font-bold text-amber-300">Satıcıya Mesaj Gönder</p>
-              {msgFeedback && <p className="mt-2 text-xs text-emerald-300">{msgFeedback}</p>}
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-bold text-amber-700">Satıcıya Mesaj Gönder</p>
+              {msgFeedback && <p className="mt-2 text-xs text-emerald-700">{msgFeedback}</p>}
               <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
                 {messages.length === 0 ? (
                   <p className="text-xs text-slate-400">Henüz mesaj yok.</p>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className="rounded-lg border border-white/10 bg-[#130d29] p-2.5 text-xs">
-                      <span className="font-semibold text-violet-200">{m.sender}: </span>
+                    <div key={m.id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                      <span className="font-semibold text-violet-800">{m.sender}: </span>
                       <span>{m.body}</span>
                     </div>
                   ))
@@ -749,7 +749,7 @@ export default function HomePage() {
                   value={msgInput}
                   onChange={(e) => setMsgInput(e.target.value)}
                   placeholder="Mesaj yazın..."
-                  className="flex-1 rounded-xl border border-violet-500/35 bg-[#130d29] px-3 py-2 text-sm text-white"
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-white"
                 />
                 <button type="submit" disabled={msgSending} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
                   {msgSending ? "..." : "Gönder"}
@@ -763,66 +763,66 @@ export default function HomePage() {
       {/* Yeni Perakende İlan Modalı (Katalog & Ekspertizli) */}
       {modal === "create" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form onSubmit={handleCreateSubmit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-violet-500/40 bg-[#130d29] p-6 text-white space-y-3">
+          <form onSubmit={handleCreateSubmit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">Yeni Perakende İlan</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2.5 py-1 text-xs">
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2.5 py-1 text-xs">
                 Kapat
               </button>
             </div>
-            {formError && <div className="rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">{formError}</div>}
+            {formError && <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{formError}</div>}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+              <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 <option value="phone">Telefon</option>
                 <option value="tablet">Tablet</option>
                 <option value="accessory">Aksesuar</option>
                 <option value="repair">Teknik Servis</option>
               </select>
-              <input type="number" required value={fPrice} onChange={(e) => setFPrice(e.target.value)} placeholder="Fiyat (TL)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="number" required value={fPrice} onChange={(e) => setFPrice(e.target.value)} placeholder="Fiyat (TL)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
 
-              <select value={fBrandSel} onChange={(e) => setFBrandSel(e.target.value)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+              <select value={fBrandSel} onChange={(e) => setFBrandSel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 {BRAND_CATALOG.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
               {fBrandSel === "Diğer (Elle Yaz)" && (
-                <input type="text" value={fBrandCustom} onChange={(e) => setFBrandCustom(e.target.value)} placeholder="Marka yazın..." className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm" />
+                <input type="text" value={fBrandCustom} onChange={(e) => setFBrandCustom(e.target.value)} placeholder="Marka yazın..." className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm" />
               )}
 
-              <input type="text" required value={fModel} onChange={(e) => setFModel(e.target.value)} placeholder="Model (örn. iPhone 15 Pro)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
-              <input type="text" value={fStorage} onChange={(e) => setFStorage(e.target.value)} placeholder="Hafıza" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+              <input type="text" required value={fModel} onChange={(e) => setFModel(e.target.value)} placeholder="Model (örn. iPhone 15 Pro)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+              <input type="text" value={fStorage} onChange={(e) => setFStorage(e.target.value)} placeholder="Hafıza" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
 
-              <select value={fCosmetic} onChange={(e) => setFCosmetic(e.target.value)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+              <select value={fCosmetic} onChange={(e) => setFCosmetic(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 <option value="A+ (Kutusundan Çıkmış Gibi)">A+ (Kutusundan Çıkmış Gibi)</option>
                 <option value="A (Çok Temiz)">A (Çok Temiz)</option>
                 <option value="B (Kılcal Çizikli)">B (Kılcal Çizikli)</option>
                 <option value="C (Kozmetik Yıpranmalı)">C (Kozmetik Yıpranmalı)</option>
               </select>
-              <select value={fReplacedParts} onChange={(e) => setFReplacedParts(e.target.value)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+              <select value={fReplacedParts} onChange={(e) => setFReplacedParts(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
                 <option value="Pil Değişmiş">Pil Değişmiş</option>
                 <option value="Ekran Değişmiş">Ekran Değişmiş</option>
                 <option value="Birden Fazla Parça Değişmiş">Birden Fazla Parça Değişmiş</option>
               </select>
 
-              <select value={fCitySel} onChange={(e) => setFCitySel(e.target.value)} className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm">
+              <select value={fCitySel} onChange={(e) => setFCitySel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 {CITY_CATALOG.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
               {fCitySel === "Diğer (Elle Yaz)" && (
-                <input type="text" value={fCityCustom} onChange={(e) => setFCityCustom(e.target.value)} placeholder="İl yazın..." className="rounded-xl border border-amber-400/50 bg-[#0b071c] px-3 py-2 text-sm" />
+                <input type="text" value={fCityCustom} onChange={(e) => setFCityCustom(e.target.value)} placeholder="İl yazın..." className="rounded-xl border border-amber-400/50 bg-slate-50 px-3 py-2 text-sm" />
               )}
 
-              <input type="text" value={fDistrict} onChange={(e) => setFDistrict(e.target.value)} placeholder="İlçe" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
-              <input type="number" value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil Sağlığı (%)" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
-              <input type="text" value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="Telefon" className="rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm sm:col-span-2" />
+              <input type="text" value={fDistrict} onChange={(e) => setFDistrict(e.target.value)} placeholder="İlçe" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+              <input type="number" value={fBattery} onChange={(e) => setFBattery(e.target.value)} placeholder="Pil Sağlığı (%)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+              <input type="text" value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="Telefon" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:col-span-2" />
             </div>
 
             <input type="file" accept="image/*" multiple disabled={photoBusy} onChange={handlePhotoUpload} className="text-xs text-slate-300" />
-            <textarea rows={3} value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="Açıklama..." className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            <textarea rows={3} value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="Açıklama..." className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
 
             <div className="flex flex-wrap gap-4 text-xs">
               <label className="flex items-center gap-2"><input type="checkbox" checked={fImeiChecked} onChange={(e) => setFImeiChecked(e.target.checked)} /> IMEI Kontrol Edildi</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} /> Takas</label>
-              <label className="flex items-center gap-2 font-semibold text-amber-200"><input type="checkbox" checked={kvkkAccepted} onChange={(e) => setKvkkAccepted(e.target.checked)} /> KVKK Onaylıyorum</label>
+              <label className="flex items-center gap-2 font-semibold text-amber-800"><input type="checkbox" checked={kvkkAccepted} onChange={(e) => setKvkkAccepted(e.target.checked)} /> KVKK Onaylıyorum</label>
             </div>
             <button type="submit" disabled={submitting || photoBusy} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold">
               {submitting ? "Kaydediliyor..." : "Yayınla"}
@@ -834,14 +834,14 @@ export default function HomePage() {
       {/* Toptan Giriş Modalı */}
       {modal === "wholesale_login" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form onSubmit={handleWholesaleLogin} className="w-full max-w-md space-y-3 rounded-2xl border border-amber-400/40 bg-[#130d29] p-6">
+          <form onSubmit={handleWholesaleLogin} className="w-full max-w-md space-y-3 rounded-2xl border border-amber-300 bg-white p-6">
             <div className="flex justify-between">
-              <h2 className="text-lg font-bold text-amber-300">Toptan (B2B) Giriş</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
+              <h2 className="text-lg font-bold text-amber-700">Toptan (B2B) Giriş</h2>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2 py-1 text-xs">Kapat</button>
             </div>
-            {b2bError && <p className="text-xs text-rose-300">{b2bError}</p>}
-            <input type="email" required value={b2bEmail} onChange={(e) => setB2bEmail(e.target.value)} placeholder="Onaylı E-posta" className="w-full rounded-xl border border-violet-500/40 bg-[#0b071c] px-3 py-2 text-sm" />
-            <input type="password" required value={b2bPassword} onChange={(e) => setB2bPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-violet-500/40 bg-[#0b071c] px-3 py-2 text-sm" />
+            {b2bError && <p className="text-xs text-rose-700">{b2bError}</p>}
+            <input type="email" required value={b2bEmail} onChange={(e) => setB2bEmail(e.target.value)} placeholder="Onaylı E-posta" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm" />
+            <input type="password" required value={b2bPassword} onChange={(e) => setB2bPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm" />
             <button type="submit" disabled={b2bLoading} className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950">
               {b2bLoading ? "Giriş yapılıyor..." : "Toptan Sayfasına Git"}
             </button>
@@ -862,15 +862,15 @@ export default function HomePage() {
               if (error) setFormError(error.message);
               else setModal(null);
             }}
-            className="w-full max-w-sm space-y-3 rounded-2xl border border-violet-500/40 bg-[#130d29] p-6"
+            className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-300 bg-white p-6"
           >
             <div className="flex justify-between">
               <h2 className="text-lg font-bold">Giriş Yap</h2>
-              <button type="button" onClick={() => setModal(null)} className="rounded border border-white/20 px-2 py-1 text-xs">Kapat</button>
+              <button type="button" onClick={() => setModal(null)} className="rounded border border-slate-300 px-2 py-1 text-xs">Kapat</button>
             </div>
-            {formError && <p className="text-xs text-rose-300">{formError}</p>}
-            <input type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="E-posta" className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
-            <input type="password" required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-violet-500/30 bg-[#0b071c] px-3 py-2 text-sm" />
+            {formError && <p className="text-xs text-rose-700">{formError}</p>}
+            <input type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="E-posta" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
+            <input type="password" required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Şifre" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" />
             <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold">Giriş</button>
           </form>
         </div>

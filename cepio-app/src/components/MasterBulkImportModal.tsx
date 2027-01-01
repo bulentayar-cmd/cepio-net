@@ -142,23 +142,23 @@ export default function MasterBulkImportModal({ open, onClose, onImported }: Pro
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <form
         onSubmit={handleImport}
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto space-y-3 rounded-2xl border border-amber-400/40 bg-[#130d29] p-6 text-white"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto space-y-3 rounded-2xl border border-amber-300 bg-white p-6 text-white"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-amber-300">
+          <h2 className="text-lg font-bold text-amber-700">
             Yönetici Master Kayıt &amp; Toplu İlan Aktarımı
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-white/20 px-2.5 py-1 text-xs"
+            className="rounded border border-slate-300 px-2.5 py-1 text-xs"
           >
             Kapat
           </button>
         </div>
 
         {error && (
-          <div className="rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+          <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">
             {error}
           </div>
         )}
@@ -170,7 +170,7 @@ export default function MasterBulkImportModal({ open, onClose, onImported }: Pro
             value={storeName}
             onChange={(e) => setStoreName(e.target.value)}
             placeholder="Mağaza / Toptancı Adı"
-            className="rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
           />
           <select
             value={storeType}
@@ -179,7 +179,7 @@ export default function MasterBulkImportModal({ open, onClose, onImported }: Pro
                 e.target.value as "hybrid" | "accessory" | "wholesale" | "retail"
               )
             }
-            className="rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
           >
             <option value="hybrid">Karma (Perakende + Toptan)</option>
             <option value="accessory">Aksesuar Koli / Toptan</option>
@@ -191,27 +191,27 @@ export default function MasterBulkImportModal({ open, onClose, onImported }: Pro
             value={city}
             onChange={(e) => setCity(e.target.value)}
             placeholder="İl"
-            className="rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
           />
           <input
             type="text"
             value={district}
             onChange={(e) => setDistrict(e.target.value)}
             placeholder="İlçe"
-            className="rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
           />
           <input
             type="text"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="Telefon / WhatsApp"
-            className="rounded-xl border border-violet-500/35 bg-[#0b071c] px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:col-span-2"
           />
         </div>
 
         <p className="text-[11px] text-slate-400">
           Her satır:{" "}
-          <code className="text-amber-200">
+          <code className="text-amber-800">
             Marka | Model/Koli | Birim | Paketİçi | Fiyat | Stok | Toptan(1/0)
           </code>
         </p>
@@ -219,7 +219,7 @@ export default function MasterBulkImportModal({ open, onClose, onImported }: Pro
           rows={8}
           value={rawLines}
           onChange={(e) => setRawLines(e.target.value)}
-          className="w-full rounded-xl border border-violet-500/35 bg-[#0b071c] p-3 font-mono text-xs text-slate-100"
+          className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-100"
         />
 
         <button
