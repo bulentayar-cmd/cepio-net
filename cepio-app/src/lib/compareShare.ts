@@ -51,7 +51,11 @@ export function buildCompareSeoMeta(specs: DeviceSpec[]) {
   const names = specs.map((s) => `${s.brand} ${s.model}`);
   const title = `${names.join(" vs ")} Karşılaştırma | cepio.net`;
   const highlights = specs
-    .map((s) => `${s.model}: ${s.display}, ${s.battery}`)
+    .map((s) => {
+      const extra = (s as DeviceSpec & { battery?: string; chipset?: string }).battery
+        ?? (s as DeviceSpec & { chipset?: string }).chipset;
+      return extra ? `${s.model}: ${s.display}, ${extra}` : `${s.model}: ${s.display}`;
+    })
     .join(" | ");
 
   return {
