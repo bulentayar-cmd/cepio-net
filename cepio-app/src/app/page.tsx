@@ -656,7 +656,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
         brand: form.brand.trim(),
         model: form.model.trim(),
         storage: form.storage.trim() || null,
-        color: form.color.trim() || null,
+        color: (form.color || "Belirtilmedi").trim() || "Belirtilmedi",
         condition: form.condition,
         battery_health: form.batteryHealth ? Number(form.batteryHealth) : null,
         price: numericPrice,
