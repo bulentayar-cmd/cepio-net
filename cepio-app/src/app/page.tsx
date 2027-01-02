@@ -1359,7 +1359,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>Hafıza / Pil Sağlığı</label>
+                  <label className={LABEL_CLASS}>Hafıza</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
@@ -1379,6 +1379,52 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                     />
                   </div>
                 </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Batarya (Pil Sağlığı %)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={
+                    form.batteryHealth === "" || form.batteryHealth === undefined
+                      ? ""
+                      : [100, 95, 90, 85, 80].includes(Number(form.batteryHealth))
+                        ? String(form.batteryHealth)
+                        : "custom"
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v !== "custom") {
+                      setForm((f) => ({ ...f, batteryHealth: v === "" ? "" : Number(v) }));
+                    }
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="100">%100 (Sıfır / Yeni)</option>
+                  <option value="95">%95 - %99</option>
+                  <option value="90">%90 - %94</option>
+                  <option value="85">%85 - %89</option>
+                  <option value="80">%80 - %84</option>
+                  <option value="custom">Özel Değer</option>
+                </select>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={form.batteryHealth ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      batteryHealth: e.target.value === "" ? "" : Number(e.target.value),
+                    }))
+                  }
+                  placeholder="Örn: 92"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
               </div>
 
               <DeviceSpecCard brand={form.brand} model={form.model} compact />
