@@ -720,6 +720,13 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 {label}
               </button>
             ))}
+          
+            <Link
+              href="/karsilastir"
+              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
+            >
+              ÜRÜN KARŞILAŞTIRMA
+            </Link>
           </div>
 
           <div className="flex w-full gap-2 lg:w-auto">
@@ -864,7 +871,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 Seçilen kriterlere uygun ilan bulunamadı.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {filteredListings.map((item) => {
                   const titleText =
                     item.title || `${item.brand || ""} ${item.model || ""}`.trim() || "İlan";
