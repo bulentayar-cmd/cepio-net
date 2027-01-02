@@ -1384,12 +1384,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   <option value="1 TB">1 TB</option>
                   <option value="2 TB">2 TB</option>
                   <option value="custom">Diğer / Özel</option>
-                      placeholder="256 GB"
-                      className={INPUT_CLASS}
-                    />
-                  placeholder="Örn: Çöl Titanyum"
-                  className={INPUT_CLASS}
-                    />
                   </select>
                   </div>
                 </div>
