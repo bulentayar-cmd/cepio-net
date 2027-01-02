@@ -636,12 +636,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/toptan"
-              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
-            >
-              Toptan B2B
-            </Link>
             <button
               type="button"
               onClick={handleOpenCreateListing}
@@ -711,12 +705,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-            <Link
-              href="/karsilastir"
-              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
-            >
-              ÜRÜN KARŞILAŞTIRMA
-            </Link>
                 className={
                   activeTab === key
                     ? "rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white"
