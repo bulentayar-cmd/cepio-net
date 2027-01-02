@@ -636,6 +636,12 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/toptan"
+              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
+            >
+              Toptan B2B
+            </Link>
             <button
               type="button"
               onClick={handleOpenCreateListing}
@@ -880,12 +886,12 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
-  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
-    <rect x="7" y="2.5" width="10" height="19" rx="2" />
-    <circle cx="12" cy="18" r="0.8" fill="currentColor" />
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-400">
+  <svg className="h-8 w-8 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <path strokeLinecap="round" d="M10 18.5h4" />
   </svg>
-  <span className="text-[10px] font-bold">Görsel Yok</span>
+  <span className="text-[11px] font-extrabold tracking-tight text-violet-900/60">Görsel Hazırlanıyor</span>
 </div>
                         )}
                       </div>
