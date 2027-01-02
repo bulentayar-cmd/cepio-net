@@ -1374,7 +1374,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
   }}
                   className={INPUT_CLASS}
                 >
-                  <option value="">Hafıza Seçiniz</option>
+                  <option value="">Seçiniz...</option>
                   <option value="64 GB">64 GB</option>
                   <option value="128 GB">128 GB</option>
                   <option value="256 GB">256 GB</option>
@@ -1415,7 +1415,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Seçenek seçiniz</option>
+                <option value="">Seçiniz...</option>
                 <option value="100">%100 (Sıfır / Yeni)</option>
                 <option value="95">%95 - %99</option>
                 <option value="90">%90 - %94</option>
@@ -1476,7 +1476,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Renk seçiniz</option>
+                <option value="">Seçiniz...</option>
                 <option value="Siyah">Siyah</option>
                 <option value="Beyaz">Beyaz</option>
                 <option value="Titanyum Doğal">Titanyum Doğal</option>
