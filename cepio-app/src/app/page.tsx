@@ -631,30 +631,10 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
               cepio.net
             </Link>
             <nav className="hidden md:flex items-center gap-2 text-xs font-bold">
-              <Link
-                href="/karsilastir"
-                className="rounded-lg px-2.5 py-1.5 text-violet-900 hover:bg-violet-50"
-              >
-                Karşılaştır
-              </Link>
-              <Link
-                href="/toptan"
-                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
-              >
-                Toptan B2B
-              </Link>
-              <Link
-                href="/yonetim"
-                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
-              >
-                Yönetim
-              </Link>
-              <Link
-                href="/kvkk"
-                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
-              >
-                KVKK
-              </Link>
+              
+              
+              
+              
             </nav>
           </div>
 
@@ -664,7 +644,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
               onClick={handleOpenCreateListing}
               className="rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-violet-600"
             >
-              + İlan Ver
+              ÜCRETSİZ İLAN VER
             </button>
             {currentUser ? (
               <>
@@ -712,25 +692,8 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
             </p>
           </div>
 
-          <div className="cepio-hero-actions hidden sm:flex shrink-0 flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={handleOpenCreateListing}
-              className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"
-            >
-              + İlan Ver
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setB2bError(null);
-                setModal("b2b");
-              }}
-              className="rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-white/20"
-            >
-              Toptan B2B Giriş
-            </button>
-          </div>
+          <Link href="/toptan" className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100">Toptan B2B</Link>
+<Link href="/ilan-ver" className="shrink-0 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300">ÜCRETSİZ İLAN VER</Link>
         </div>
       </section>
 
@@ -917,9 +880,13 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-xs font-bold text-slate-400">
-                            Görsel Yok
-                          </div>
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
+  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2" />
+    <circle cx="12" cy="18" r="0.8" fill="currentColor" />
+  </svg>
+  <span className="text-[10px] font-bold">Görsel Yok</span>
+</div>
                         )}
                       </div>
                       <div className="p-4">
