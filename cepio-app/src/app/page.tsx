@@ -16,6 +16,7 @@ import {
 } from "@/lib/catalog";
 import { buildAuthCallbackUrl, getPostAuthRedirect } from "@/lib/authRedirect";
 import SupplierPrefsModal from "@/components/SupplierPrefsModal";
+import DeviceSpecCard from "@/components/DeviceSpecCard";
 
 type ListingStatus = "pending" | "approved" | "rejected" | "sold";
 type MainTab = "all" | "phone" | "tablet" | "wearable" | "accessory";
@@ -61,7 +62,6 @@ interface ListingFormState {
   sellerPhone: string;
 }
 
-const STORAGE_BUCKET = "listings";
 const FALLBACK_BUCKETS = ["listings", "listing-images", "public"];
 
 const INITIAL_FORM: ListingFormState = {
@@ -307,8 +307,8 @@ export default function CepioHomePage() {
   const resetCreateForm = useCallback(() => {
     const defaultCity = "İstanbul";
     const defaultBrand = "Apple";
-    const defaultModel = (MODEL_CATALOG?.[defaultBrand]?.[0]) || "iPhone 15 Pro";
-    const defaultDistrict = (DISTRICT_CATALOG?.[defaultCity]?.[0]) || "Kadıköy";
+    const defaultModel = MODEL_CATALOG?.[defaultBrand]?.[0] || "iPhone 15 Pro";
+    const defaultDistrict = DISTRICT_CATALOG?.[defaultCity]?.[0] || "Kadıköy";
     setForm({
       ...INITIAL_FORM,
       brand: defaultBrand,
@@ -543,13 +543,28 @@ export default function CepioHomePage() {
               cepio.net
             </Link>
             <nav className="hidden md:flex items-center gap-2 text-xs font-bold">
-              <Link href="/toptan" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
+              <Link
+                href="/karsilastir"
+                className="rounded-lg px-2.5 py-1.5 text-violet-900 hover:bg-violet-50"
+              >
+                Karşılaştır
+              </Link>
+              <Link
+                href="/toptan"
+                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
+              >
                 Toptan B2B
               </Link>
-              <Link href="/yonetim" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
+              <Link
+                href="/yonetim"
+                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
+              >
                 Yönetim
               </Link>
-              <Link href="/kvkk" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
+              <Link
+                href="/kvkk"
+                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50"
+              >
                 KVKK
               </Link>
             </nav>
@@ -1238,6 +1253,8 @@ export default function CepioHomePage() {
                 </div>
               </div>
 
+              <DeviceSpecCard brand={form.brand} model={form.model} compact />
+
               <div>
                 <label className={LABEL_CLASS}>Fotoğraflar (En fazla 5 adet, max 4 MB)</label>
                 <input
@@ -1281,8 +1298,8 @@ export default function CepioHomePage() {
       {/* Detail Modal */}
       {modal === "detail" && selectedListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
+          <div className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
               <h2 className="text-lg font-black text-slate-900">
                 {selectedListing.title ||
                   `${selectedListing.brand || ""} ${selectedListing.model || ""}`.trim()}
@@ -1299,26 +1316,31 @@ export default function CepioHomePage() {
               <img
                 src={selectedListing.images[0]}
                 alt={selectedListing.title || "İlan görseli"}
-                className="mb-4 h-64 w-full rounded-xl object-cover"
+                className="h-64 w-full rounded-xl object-cover"
               />
             )}
-            <p className="text-xl font-black text-violet-900">
-              {formatPriceTRY(selectedListing.price)}
-            </p>
-            <p className="mt-2 text-xs font-semibold text-slate-600">
-              {[
-                selectedListing.brand,
-                selectedListing.model,
-                selectedListing.storage,
-                selectedListing.condition,
-                selectedListing.city,
-                selectedListing.district,
-              ]
-                .filter(Boolean)
-                .join(" • ")}
-            </p>
+            <div>
+              <p className="text-xl font-black text-violet-900">
+                {formatPriceTRY(selectedListing.price)}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-slate-600">
+                {[
+                  selectedListing.brand,
+                  selectedListing.model,
+                  selectedListing.storage,
+                  selectedListing.condition,
+                  selectedListing.city,
+                  selectedListing.district,
+                ]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </p>
+            </div>
+
+            <DeviceSpecCard brand={selectedListing.brand} model={selectedListing.model} />
+
             {selectedListing.description && (
-              <p className="mt-3 text-sm text-slate-700">{selectedListing.description}</p>
+              <p className="text-sm text-slate-700">{selectedListing.description}</p>
             )}
           </div>
         </div>
