@@ -630,15 +630,18 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
             >
               cepio.net
             </Link>
-            <nav className="hidden md:flex items-center gap-2 text-xs font-bold">
-              
-              
-              
-              
-            </nav>
+            <span className="hidden whitespace-nowrap text-xs font-extrabold text-slate-700 md:inline">
+              CEPİO İkinci El &amp; Sıfır Teknoloji Vitrini
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/toptan"
+              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
+            >
+              Toptan B2B
+            </Link>
             <button
               type="button"
               onClick={handleOpenCreateListing}
@@ -682,18 +685,21 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
       </header>
 
       <section className="border-b border-violet-200 bg-gradient-to-r from-violet-950 via-violet-900 to-indigo-900 text-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-7 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
-              İkinci El &amp; Sıfır Teknoloji Vitrini
-            </h1>
-            <p className="mt-1 text-sm text-violet-100">
-              Onaylı perakende ilanlar, şeffaf fiyatlar ve B2B toptan eşleşme ağı.
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4">
+          <div className="flex items-center gap-3">
+            <span className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+              Reklam Alanı
+            </span>
+            <p className="text-xs font-semibold text-violet-100">
+              Sponsorlu banner ve marka yerleştirme için kiralık vitrin bandı.
             </p>
           </div>
-
-          <Link href="/toptan" className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100">Toptan B2B</Link>
-<Link href="/ilan-ver" className="shrink-0 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300">ÜCRETSİZ İLAN VER</Link>
+          <Link
+            href="/iletisim"
+            className="shrink-0 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-white/20"
+          >
+            Reklam Al
+          </Link>
         </div>
       </section>
 
@@ -705,6 +711,12 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
+            <Link
+              href="/karsilastir"
+              className="whitespace-nowrap rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
+            >
+              ÜRÜN KARŞILAŞTIRMA
+            </Link>
                 className={
                   activeTab === key
                     ? "rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white"
