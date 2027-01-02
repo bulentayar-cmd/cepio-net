@@ -662,7 +662,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
         price: numericPrice,
         city: form.city.trim(),
         district: form.district.trim(),
-        description: encodeDescriptionWithBadges(form.description, trustBadges) || null,
+        description: encodeDescriptionWithBadges(form.description, trustBadges) || `${form.brand} ${form.model} - ${form.condition}`.trim(),
         seller_name: form.sellerName.trim() || currentUser.email || "Satıcı",
         seller_phone: form.sellerPhone.trim() || null,
         images,
