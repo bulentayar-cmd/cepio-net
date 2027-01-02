@@ -284,16 +284,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
     }
   }, []);
 
-  const setCompareIds = useCallback((next: string[]) => {
-    const trimmed = next.slice(0, 3);
-    setCompareIds(trimmed);
-    try {
-      window.localStorage.setItem("cepio_compare_ids", JSON.stringify(trimmed));
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   const toggleCompareSpec = useCallback(
     (spec: DeviceSpec) => {
       if (compareIds.includes(spec.id)) {
