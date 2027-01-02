@@ -15,6 +15,8 @@ interface UnifiedApprovalItem {
   subtitle: string;
   status: ApprovalStatus;
   createdAt: string;
+
+  isUrgent: boolean;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -43,14 +45,18 @@ export default function AdminApprovalsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const toggleUrgent = (key: string) => {
-    setUrgentKeys((prev) => {
-      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
-      try {
-        window.localStorage.setItem("cepio_admin_urgent_keys", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+  const toggleUrgent = async (item: UnifiedApprovalItem) => {
+    if (!supabase) return;
+    const nextUrgent = !item.isUrgent;
+    setBusyKey(item.key);
+    const table = item.kind === "retail" ? "listings" : "wholesale_listings";
+    const { error } = await supabase.from(table).update({ is_urgent: nextUrgent }).eq("id", item.id);
+    if (error) {
+      setMessage(`Acil durumu güncellenemedi: ${error.message}`);
+    } else {
+      setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, isUrgent: nextUrgent } : row)));
+    }
+    setBusyKey(null);
   };
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -111,6 +117,7 @@ export default function AdminApprovalsPage() {
         title,
         subtitle: `${storage} · ${price}`,
         status: normalizeStatus(row.status),
+        isUrgent: Boolean(row.is_urgent),
         createdAt: String(row.created_at ?? ""),
       };
     });
@@ -129,6 +136,7 @@ export default function AdminApprovalsPage() {
         title,
         subtitle: `Lot: ${String(lotQty)} · ${priceText}`,
         status: normalizeStatus(row.status),
+        isUrgent: Boolean(row.is_urgent),
         createdAt: String(row.created_at ?? ""),
       };
     });
@@ -178,7 +186,7 @@ export default function AdminApprovalsPage() {
   }, [items]);
 
   const filtered = useMemo(() => {
-      const urgentSet = new Set(urgentKeys);
+      const urgentSet = new Set(items.filter((x) => x.isUrgent).map((x) => x.key));
       return items
         .filter((item) => {
           if (urgentOnly && !urgentSet.has(item.key)) return false;
@@ -207,14 +215,14 @@ export default function AdminApprovalsPage() {
         <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => toggleUrgent(item.key)}
+                      onClick={() => void toggleUrgent(item)}
                       className={
-                        urgentKeys.includes(item.key)
+                        item.isUrgent
                           ? "rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
                           : "rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
                       }
                     >
-                      {urgentKeys.includes(item.key) ? "Acil ✓" : "Acil"}
+                      {item.isUrgent ? "Acil ✓" : "Acil"}
                     </button>
           <button
             type="button"
@@ -237,9 +245,9 @@ export default function AdminApprovalsPage() {
           {message}
         </div>
       )}
-      {urgentKeys.length > 0 && (
+      {items.filter((x) => x.isUrgent).length > 0 && (
         <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
-          Uyarı: {urgentKeys.length} adet acil işaretli ilan listenin en üstünde önceliklendirildi.
+          Uyarı: {items.filter((x) => x.isUrgent).length} adet acil işaretli ilan listenin en üstünde önceliklendirildi.
         </div>
       )}
 
@@ -298,7 +306,7 @@ export default function AdminApprovalsPage() {
                     : "rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
                 }
               >
-                Acil ({urgentKeys.length})
+                Acil ({items.filter((x) => x.isUrgent).length})
               </button>
           </div>
 

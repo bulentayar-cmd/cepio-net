@@ -52,6 +52,7 @@ interface ListingItem {
   status?: ListingStatus | string | null;
   created_at?: string | null;
 }
+  // is_urgent Supabase tarafinda opsiyonel kolon
 
 interface ListingFormState {
   title: string;
@@ -411,6 +412,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+  const orderedListings = [...filteredListings].sort((a: any, b: any) => Number(Boolean(b?.is_urgent)) - Number(Boolean(a?.is_urgent)));
     const minVal = minPrice ? Number(minPrice) : null;
     const maxVal = maxPrice ? Number(maxPrice) : null;
 
@@ -945,7 +947,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {filteredListings.map((item) => {
+                {orderedListings.map((item) => {
                   const titleText =
                     item.title || `${item.brand || ""} ${item.model || ""}`.trim() || "İlan";
                   const coverImage = item.images?.[0] || null;
