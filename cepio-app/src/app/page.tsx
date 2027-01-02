@@ -1374,8 +1374,12 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                         : "custom"
                   }
                   onChange={(e) => {
-                    const v = e.target.value;
-                    if (v !== "custom") {
+                      const v = e.target.value;
+                      if (v === "custom") {
+                        setForm((f) => ({ ...f, storage: "" }));
+                      } else {
+                        setForm((f) => ({ ...f, storage: v }));
+                      }
                     }
                   }}
                   className={INPUT_CLASS}
@@ -1415,7 +1419,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                         : String(f.batteryHealth ?? ""),
                     }));
                   } else {
-                    setBatteryCustomMode(false);
+                    setBatteryCustomMode(e.target.value === "custom");
                     setForm((f) => ({ ...f, batteryHealth: v }));
                   }
                 }}
@@ -1429,9 +1433,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 <option value="80">%80 - %84</option>
                 <option value="custom">Özel Değer</option>
               </select>
-              {(batteryCustomMode ||
-                (form.batteryHealth !== "" &&
-                  !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)))) && (
+              {(batteryCustomMode || (form.batteryHealth !== "" && !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)))))) && (
                 <input
                   type="number"
                   min={1}
