@@ -1359,7 +1359,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>Hafıza</label>
+                  <label className={LABEL_CLASS}>Hafıza / Renk</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
@@ -1369,11 +1369,15 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                       className={INPUT_CLASS}
                     />
                     <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={form.batteryHealth}
-                      onChange={(e) => setForm((f) => ({ ...f, batteryHealth: e.target.value }))}
+                  type="text"
+                  value={form.color ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
+                  placeholder="Örn: Çöl Titanyum"
+                  className={INPUT_CLASS}
+                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
+                  placeholder="Örn: Çöl Titanyum"
+                  className={INPUT_CLASS}
+                />
                       placeholder="Pil %"
                       className={INPUT_CLASS}
                     />
