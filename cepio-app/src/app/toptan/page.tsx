@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import SupplierPrefsModal from "@/components/SupplierPrefsModal";
+import B2bStockAlertCard from "@/components/B2bStockAlertCard";
 
 type PageSection = "market" | "urgent";
 type WholesaleCategory = "all" | "low_qty" | "lot" | "accessory" | "wearable" | "repair";
@@ -973,7 +974,11 @@ export default function ToptanPage() {
             </div>
           </section>
         )}
-      </main>
+      
+      <div className="mt-6">
+        <B2bStockAlertCard />
+      </div>
+    </main>
 
       <SupplierPrefsModal
         open={prefsOpen}
