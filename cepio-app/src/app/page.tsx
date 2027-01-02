@@ -17,7 +17,6 @@ import {
 } from "@/lib/catalog";
 import { buildAuthCallbackUrl, getPostAuthRedirect } from "@/lib/authRedirect";
 import SupplierPrefsModal from "@/components/SupplierPrefsModal";
-import DeviceSpecCard from "@/components/DeviceSpecCard";
 import TrustBadgesCard, {
   TRUST_BADGE_OPTIONS,
   type TrustBadgeKey,
@@ -671,7 +670,8 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
         status: "pending" as ListingStatus,
       };
 
-      const { error } = await supabase.from("listings").insert(payload);
+      const { data: insertedRow, error } = await supabase.from("listings").insert(payload).select("id, status").maybeSingle();
+      if (!error) console.log("PENDING_INSERT_OK", insertedRow);
       if (error) {
         setFormError(error.message);
         return;
@@ -1515,8 +1515,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
             </div>
               </div>
 
-              <DeviceSpecCard brand={form.brand} model={form.model} compact />
-
               <div>
                 <label className={LABEL_CLASS}>Fotoğraflar (En fazla 5 adet, max 4 MB)</label>
                 <input
@@ -1598,8 +1596,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   .join(" • ")}
               </p>
             </div>
-
-            <DeviceSpecCard brand={selectedListing.brand} model={selectedListing.model} />
 
             {selectedListing.description && (
               <p className="text-sm text-slate-700">{selectedListing.description}</p>
