@@ -1402,7 +1402,14 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 }
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v !== "custom") {
+                  if (v === "custom") {
+                    setForm((f) => ({
+                      ...f,
+                      batteryHealth: ["100", "95", "90", "85", "80", ""].includes(String(f.batteryHealth))
+                        ? "88"
+                        : String(f.batteryHealth),
+                    }));
+                  } else {
                     setForm((f) => ({ ...f, batteryHealth: v }));
                   }
                 }}
@@ -1416,18 +1423,46 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 <option value="80">%80 - %84</option>
                 <option value="custom">Özel Değer</option>
               </select>
+              {form.batteryHealth !== "" &&
+                form.batteryHealth !== undefined &&
+                !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)) && (
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={form.batteryHealth}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        batteryHealth: e.target.value.replace(/[^0-9]/g, "").slice(0, 3),
+                      }))
+                    }
+                    placeholder="Örn: 88"
+                    className={INPUT_CLASS + " mt-2"}
+                  />
+                )}
             </div>
             <div className="mt-3">
               <label className="mb-1 block text-xs font-bold text-slate-700">
                 Renk
               </label>
               <input
-                type="text"
+                type="text" list="cepio-color-list"
                 value={form.color ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
                 placeholder="Örn: Çöl Titanyum"
                 className={INPUT_CLASS}
               />
+                <datalist id="cepio-color-list">
+                  <option value="Siyah" />
+                  <option value="Beyaz" />
+                  <option value="Titanyum Doğal" />
+                  <option value="Çöl Titanyum" />
+                  <option value="Mavi" />
+                  <option value="Gece Yarısı" />
+                  <option value="Yeşil" />
+                  <option value="Mor" />
+                </datalist>
             </div>
               </div>
 
@@ -1443,12 +1478,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   className={INPUT_CLASS}
                 />
               </div>
-            <div className="mt-3">
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Renk
-              </label>
-              
-            </div>
 
               <div>
                 <label className={LABEL_CLASS}>Açıklama</label>
