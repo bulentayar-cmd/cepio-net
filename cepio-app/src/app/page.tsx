@@ -673,7 +673,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
       const { data: insertedRow, error } = await supabase.from("listings").insert(payload).select("id, status").maybeSingle();
       if (!error) {
         console.log("PENDING_INSERT_OK", insertedRow);
-        alert("İlanınız alındı! Yönetici onayının ardından vitrinde yayınlanacaktır.");
+        showToast("İlanınız alındı. Yönetici onayının ardından vitrinde yayınlanacaktır.");
       }
       if (error) {
         setFormError(error.message);
