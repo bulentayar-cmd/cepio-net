@@ -1,5 +1,6 @@
 "use client";
 
+import CompareModal from "@/components/CompareModal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
@@ -239,6 +240,7 @@ export default function CepioHomePage() {
   const [colorCustomMode, setColorCustomMode] = useState(false);
   const [trustBadges, setTrustBadges] = useState<TrustBadgeKey[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
   
   const resolvedCompareSpecs = useMemo(() => {
     const mapById = new Map<string, DeviceSpec>();
@@ -1631,6 +1633,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
           }}
         />
       )}
+      <CompareModal open={compareModalOpen} items={resolvedCompareSpecs} onClose={() => setCompareModalOpen(false)} onRemove={(id) => persistCompareIds(compareIds.filter((x) => x !== id))} onClear={() => persistCompareIds([])} />
     </div>
   );
 }
