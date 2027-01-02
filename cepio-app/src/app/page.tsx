@@ -17,6 +17,14 @@ import {
 import { buildAuthCallbackUrl, getPostAuthRedirect } from "@/lib/authRedirect";
 import SupplierPrefsModal from "@/components/SupplierPrefsModal";
 import DeviceSpecCard from "@/components/DeviceSpecCard";
+import TrustBadgesCard, {
+  TRUST_BADGE_OPTIONS,
+  type TrustBadgeKey,
+  encodeDescriptionWithBadges,
+  decodeDescriptionWithBadges,
+} from "@/components/TrustBadgesCard";
+import CompareTray from "@/components/CompareTray";
+import { getDeviceSpec, type DeviceSpec } from "@/data/deviceSpecs";
 
 type ListingStatus = "pending" | "approved" | "rejected" | "sold";
 type MainTab = "all" | "phone" | "tablet" | "wearable" | "accessory";
@@ -161,6 +169,8 @@ export default function CepioHomePage() {
 
   // Create listing state
   const [form, setForm] = useState<ListingFormState>(INITIAL_FORM);
+  const [trustBadges, setTrustBadges] = useState<TrustBadgeKey[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [customModelMode, setCustomModelMode] = useState<boolean>(false);
   const [customDistrictMode, setCustomDistrictMode] = useState<boolean>(false);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -506,7 +516,7 @@ export default function CepioHomePage() {
         price: numericPrice,
         city: form.city.trim(),
         district: form.district.trim(),
-        description: form.description.trim() || null,
+        description: encodeDescriptionWithBadges(form.description, trustBadges) || null,
         seller_name: form.sellerName.trim() || currentUser.email || "Satıcı",
         seller_phone: form.sellerPhone.trim() || null,
         images,
@@ -1346,6 +1356,12 @@ export default function CepioHomePage() {
         </div>
       )}
 
+      {/* Trust & Checklist Preview */}
+      {modal === "detail" && selectedListing && (
+        <div className="sr-only">
+          <TrustBadgesCard badges={decodeDescriptionWithBadges(selectedListing.description).badges} showChecklist />
+        </div>
+      )}
       {/* Supplier Prefs Modal */}
       {modal === "prefs" && currentUser && (
         <SupplierPrefsModal
