@@ -1389,14 +1389,14 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   value={
                     form.batteryHealth === "" || form.batteryHealth === undefined
                       ? ""
-                      : [100, 95, 90, 85, 80].includes(Number(form.batteryHealth))
+                      : ["100", "95", "90", "85", "80"].includes(String(form.batteryHealth))
                         ? String(form.batteryHealth)
                         : "custom"
                   }
                   onChange={(e) => {
                     const v = e.target.value;
                     if (v !== "custom") {
-                      setForm((f) => ({ ...f, batteryHealth: v === "" ? "" : Number(v) }));
+                      setForm((f) => ({ ...f, batteryHealth: v }));
                     }
                   }}
                   className={INPUT_CLASS}
@@ -1417,7 +1417,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   onChange={(e) =>
                     setForm((f) => ({
                       ...f,
-                      batteryHealth: e.target.value === "" ? "" : Number(e.target.value),
+                      batteryHealth: e.target.value,
                     }))
                   }
                   placeholder="Örn: 92"
