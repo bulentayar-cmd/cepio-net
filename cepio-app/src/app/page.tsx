@@ -1359,19 +1359,37 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>Hafıza / Renk</label>
+                  <label className={LABEL_CLASS}>Hafıza</label>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={form.storage}
-                      onChange={(e) => setForm((f) => ({ ...f, storage: e.target.value }))}
+                    <select
+                  value={
+                    !form.storage
+                      ? ""
+                      : ["64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB"].includes(String(form.storage))
+                        ? String(form.storage)
+                        : "custom"
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v !== "custom") {
+                      setForm((f) => ({ ...f, storage: v }));
+                    }
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Hafıza Seçiniz</option>
+                  <option value="64 GB">64 GB</option>
+                  <option value="128 GB">128 GB</option>
+                  <option value="256 GB">256 GB</option>
+                  <option value="512 GB">512 GB</option>
+                  <option value="1 TB">1 TB</option>
+                  <option value="2 TB">2 TB</option>
+                  <option value="custom">Diğer / Özel</option>
+                </select> setForm((f) => ({ ...f, storage: e.target.value }))}
                       placeholder="256 GB"
                       className={INPUT_CLASS}
                     />
-                    <input
-                  type="text"
-                  value={form.color ?? ""}
-                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
+                     setForm((f) => ({ ...f, color: e.target.value }))}
                   placeholder="Örn: Çöl Titanyum"
                   className={INPUT_CLASS}
                     />
@@ -1407,13 +1425,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   <option value="80">%80 - %84</option>
                   <option value="custom">Özel Değer</option>
                 </select>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={form.batteryHealth ?? ""}
-                  onChange={(e) =>
-                    setForm((f) => ({
+                setForm((f) => ({
                       ...f,
                       batteryHealth: e.target.value,
                     }))
@@ -1437,6 +1449,15 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   className={INPUT_CLASS}
                 />
               </div>
+            <div className="mt-3">
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Renk
+              </label>
+              <input
+                  type="text"
+                  value={form.color ?? ""}
+                  onChange={(e) = />
+            </div>
 
               <div>
                 <label className={LABEL_CLASS}>Açıklama</label>
