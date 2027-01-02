@@ -284,7 +284,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
     }
   }, []);
 
-  const persistCompareIds = useCallback((next: string[]) => {
+  const setCompareIds = useCallback((next: string[]) => {
     const trimmed = next.slice(0, 3);
     setCompareIds(trimmed);
     try {
@@ -297,7 +297,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
   const toggleCompareSpec = useCallback(
     (spec: DeviceSpec) => {
       if (compareIds.includes(spec.id)) {
-        persistCompareIds(compareIds.filter((id) => id !== spec.id));
+        setCompareIds(compareIds.filter((id) => id !== spec.id));
         showToast(`${spec.brand} ${spec.model} kıyas listesinden çıkarıldı.`);
         return;
       }
@@ -305,10 +305,10 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
         showToast("En fazla 3 cihaz kıyaslayabilirsiniz; listeden bir cihaz çıkarın.");
         return;
       }
-      persistCompareIds([...compareIds, spec.id]);
+      setCompareIds([...compareIds, spec.id]);
       showToast(`${spec.brand} ${spec.model} kıyas listesine eklendi.`);
     },
-    [compareIds, persistCompareIds, showToast]
+    [compareIds, setCompareIds, showToast]
   );
 
   const compareTraySpecs = useMemo(() => {
@@ -1633,7 +1633,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
           }}
         />
       )}
-      <CompareModal open={compareModalOpen} items={resolvedCompareSpecs} onClose={() => setCompareModalOpen(false)} onRemove={(id) => persistCompareIds(compareIds.filter((x) => x !== id))} onClear={() => persistCompareIds([])} />
+      <CompareModal open={compareModalOpen} items={resolvedCompareSpecs} onClose={() => setCompareModalOpen(false)} onRemove={(id) => setCompareIds(compareIds.filter((x) => x !== id))} onClear={() => setCompareIds([])} />
     </div>
   );
 }
