@@ -171,7 +171,25 @@ export default function CepioHomePage() {
   const [form, setForm] = useState<ListingFormState>(INITIAL_FORM);
   const [trustBadges, setTrustBadges] = useState<TrustBadgeKey[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [customModelMode, setCustomModelMode] = useState<boolean>(false);
+  
+  const resolvedCompareSpecs = useMemo(() => {
+    const mapById = new Map<string, DeviceSpec>();
+    for (const item of listings) {
+      const spec = getDeviceSpec(item.brand, item.model);
+      if (spec) mapById.set(spec.id, spec);
+    }
+    const dict = MODEL_CATALOG || {};
+    for (const [brand, models] of Object.entries(dict)) {
+      for (const model of models) {
+        const spec = getDeviceSpec(brand, model);
+        if (spec) mapById.set(spec.id, spec);
+      }
+    }
+    return compareIds
+      .map((id) => mapById.get(id))
+      .filter((item): item is DeviceSpec => Boolean(item));
+  }, [compareIds, listings]);
+const [customModelMode, setCustomModelMode] = useState<boolean>(false);
   const [customDistrictMode, setCustomDistrictMode] = useState<boolean>(false);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [formBusy, setFormBusy] = useState<boolean>(false);
@@ -179,7 +197,67 @@ export default function CepioHomePage() {
 
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
+
+
   const showToast = useCallback((msg: string) => {
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("cepio_compare_ids");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setCompareIds(parsed.filter((x): x is string => typeof x === "string").slice(0, 3));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const persistCompareIds = useCallback((next: string[]) => {
+    const trimmed = next.slice(0, 3);
+    setCompareIds(trimmed);
+    try {
+      window.localStorage.setItem("cepio_compare_ids", JSON.stringify(trimmed));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleCompareSpec = useCallback(
+    (spec: DeviceSpec) => {
+      if (compareIds.includes(spec.id)) {
+        persistCompareIds(compareIds.filter((id) => id !== spec.id));
+        showToast(`${spec.brand} ${spec.model} kıyas listesinden çıkarıldı.`);
+        return;
+      }
+      if (compareIds.length >= 3) {
+        showToast("En fazla 3 cihaz kıyaslayabilirsiniz; listeden bir cihaz çıkarın.");
+        return;
+      }
+      persistCompareIds([...compareIds, spec.id]);
+      showToast(`${spec.brand} ${spec.model} kıyas listesine eklendi.`);
+    },
+    [compareIds, persistCompareIds, showToast]
+  );
+
+  const compareTraySpecs = useMemo(() => {
+    const mapById = new Map<string, DeviceSpec>();
+    for (const item of listings) {
+      const spec = getDeviceSpec(item.brand, item.model);
+      if (spec) mapById.set(spec.id, spec);
+    }
+    const dict = MODEL_CATALOG || {};
+    for (const [brand, models] of Object.entries(dict)) {
+      for (const model of models) {
+        const spec = getDeviceSpec(brand, model);
+        if (spec) mapById.set(spec.id, spec);
+      }
+    }
+    return compareIds
+      .map((id) => mapById.get(id))
+      .filter((item): item is DeviceSpec => Boolean(item));
+  }, [compareIds, listings]);
     setToast(msg);
   }, []);
 
@@ -1362,6 +1440,11 @@ export default function CepioHomePage() {
           <TrustBadgesCard badges={decodeDescriptionWithBadges(selectedListing.description).badges} showChecklist />
         </div>
       )}
+      <CompareTray
+        selectedSpecs={resolvedCompareSpecs}
+        onRemove={(id) => setCompareIds(compareIds.filter((x) => x !== id))}
+        onClear={() => setCompareIds([])}
+      />
       {/* Supplier Prefs Modal */}
       {modal === "prefs" && currentUser && (
         <SupplierPrefsModal
