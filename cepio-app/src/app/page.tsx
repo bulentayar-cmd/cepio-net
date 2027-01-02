@@ -235,6 +235,8 @@ export default function CepioHomePage() {
 
   // Create listing state
   const [form, setForm] = useState<ListingFormState>(INITIAL_FORM);
+  const [batteryCustomMode, setBatteryCustomMode] = useState(false);
+  const [colorCustomMode, setColorCustomMode] = useState(false);
   const [trustBadges, setTrustBadges] = useState<TrustBadgeKey[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   
@@ -1394,22 +1396,24 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
               </label>
               <select
                 value={
-                  form.batteryHealth === "" || form.batteryHealth === undefined
-                    ? ""
-                    : ["100", "95", "90", "85", "80"].includes(String(form.batteryHealth))
-                      ? String(form.batteryHealth)
-                      : "custom"
+                  batteryCustomMode ||
+                  (form.batteryHealth !== "" &&
+                    !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)))
+                    ? "custom"
+                    : String(form.batteryHealth ?? "")
                 }
                 onChange={(e) => {
                   const v = e.target.value;
                   if (v === "custom") {
+                    setBatteryCustomMode(true);
                     setForm((f) => ({
                       ...f,
-                      batteryHealth: ["100", "95", "90", "85", "80", ""].includes(String(f.batteryHealth))
-                        ? "88"
-                        : String(f.batteryHealth),
+                      batteryHealth: ["100", "95", "90", "85", "80"].includes(String(f.batteryHealth))
+                        ? ""
+                        : String(f.batteryHealth ?? ""),
                     }));
                   } else {
+                    setBatteryCustomMode(false);
                     setForm((f) => ({ ...f, batteryHealth: v }));
                   }
                 }}
@@ -1423,46 +1427,90 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 <option value="80">%80 - %84</option>
                 <option value="custom">Özel Değer</option>
               </select>
-              {form.batteryHealth !== "" &&
-                form.batteryHealth !== undefined &&
-                !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)) && (
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={form.batteryHealth}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        batteryHealth: e.target.value.replace(/[^0-9]/g, "").slice(0, 3),
-                      }))
-                    }
-                    placeholder="Örn: 88"
-                    className={INPUT_CLASS + " mt-2"}
-                  />
-                )}
+              {(batteryCustomMode ||
+                (form.batteryHealth !== "" &&
+                  !["100", "95", "90", "85", "80"].includes(String(form.batteryHealth)))) && (
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  autoFocus
+                  value={form.batteryHealth ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      batteryHealth: e.target.value.replace(/[^0-9]/g, "").slice(0, 3),
+                    }))
+                  }
+                  placeholder="Örn: 88"
+                  className={INPUT_CLASS + " mt-2"}
+                />
+              )}
             </div>
             <div className="mt-3">
               <label className="mb-1 block text-xs font-bold text-slate-700">
                 Renk
               </label>
-              <input
-                type="text" list="cepio-color-list"
-                value={form.color ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
-                placeholder="Örn: Çöl Titanyum"
+              <select
+                value={
+                  colorCustomMode ||
+                  (form.color &&
+                    ![
+                      "Siyah",
+                      "Beyaz",
+                      "Titanyum Doğal",
+                      "Çöl Titanyum",
+                      "Mavi",
+                      "Gece Yarısı",
+                      "Yeşil",
+                      "Mor",
+                    ].includes(form.color))
+                    ? "custom"
+                    : (form.color ?? "")
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "custom") {
+                    setColorCustomMode(true);
+                    setForm((f) => ({ ...f, color: "" }));
+                  } else {
+                    setColorCustomMode(false);
+                    setForm((f) => ({ ...f, color: v }));
+                  }
+                }}
                 className={INPUT_CLASS}
-              />
-                <datalist id="cepio-color-list">
-                  <option value="Siyah" />
-                  <option value="Beyaz" />
-                  <option value="Titanyum Doğal" />
-                  <option value="Çöl Titanyum" />
-                  <option value="Mavi" />
-                  <option value="Gece Yarısı" />
-                  <option value="Yeşil" />
-                  <option value="Mor" />
-                </datalist>
+              >
+                <option value="">Renk seçin</option>
+                <option value="Siyah">Siyah</option>
+                <option value="Beyaz">Beyaz</option>
+                <option value="Titanyum Doğal">Titanyum Doğal</option>
+                <option value="Çöl Titanyum">Çöl Titanyum</option>
+                <option value="Mavi">Mavi</option>
+                <option value="Gece Yarısı">Gece Yarısı</option>
+                <option value="Yeşil">Yeşil</option>
+                <option value="Mor">Mor</option>
+                <option value="custom">Özel Renk Gir...</option>
+              </select>
+              {(colorCustomMode ||
+                (form.color &&
+                  ![
+                    "Siyah",
+                    "Beyaz",
+                    "Titanyum Doğal",
+                    "Çöl Titanyum",
+                    "Mavi",
+                    "Gece Yarısı",
+                    "Yeşil",
+                    "Mor",
+                  ].includes(form.color))) && (
+                <input
+                  type="text"
+                  value={form.color ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
+                  placeholder="Örn: Çöl Titanyum"
+                  className={INPUT_CLASS + " mt-2"}
+                />
+              )}
             </div>
               </div>
 
