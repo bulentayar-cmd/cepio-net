@@ -976,7 +976,7 @@ export default function ToptanPage() {
         )}
       
       <div className="mt-6">
-        <B2bStockAlertCard />
+        <B2bStockAlertCard listings={listings} />
       </div>
     </main>
 
