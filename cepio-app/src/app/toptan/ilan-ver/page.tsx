@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import AuthScreen from "@/components/AuthModalOrPage";
 import { PHONE_BRANDS, PHONE_BRAND_MODELS } from "@/data/phoneCatalog";
 import { supabase } from "@/lib/supabase";
-import { CITIES, LOCATIONS } from "@/lib/locations";
+import { TR_CITIES as CITIES, TR_LOCATIONS as LOCATIONS } from "@/lib/locations";
 
 type WholesaleCategory = "telefon" | "aksesuar" | "giyilebilir" | "tamir";
 type AccountType = "bireysel" | "magaza" | "servis" | "toptanci";
