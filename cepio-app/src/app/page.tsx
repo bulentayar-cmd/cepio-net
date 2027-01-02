@@ -1390,6 +1390,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   placeholder="Örn: Çöl Titanyum"
                   className={INPUT_CLASS}
                     />
+                  </select>
                   </div>
                 </div>
 
@@ -1545,7 +1546,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
         selectedSpecs={resolvedCompareSpecs}
         onRemove={(id) => setCompareIds(compareIds.filter((x) => x !== id))}
         onClear={() => setCompareIds([])}
-      />
       {/* Supplier Prefs Modal */}
       {modal === "prefs" && currentUser && (
         <SupplierPrefsModal
@@ -1557,7 +1557,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
             setModal(null);
             showToast("Eşleşme tercihleri kaydedildi.");
           }}
-        />
       )}
     </div>
   );
