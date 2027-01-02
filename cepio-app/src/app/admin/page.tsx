@@ -30,8 +30,28 @@ export default function AdminApprovalsPage() {
   const [items, setItems] = useState<UnifiedApprovalItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("pending");
   const [kindFilter, setKindFilter] = useState<"all" | SourceKind>("all");
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [urgentKeys, setUrgentKeys] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("cepio_admin_urgent_keys");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const toggleUrgent = (key: string) => {
+    setUrgentKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      try {
+        window.localStorage.setItem("cepio_admin_urgent_keys", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -113,9 +133,7 @@ export default function AdminApprovalsPage() {
       };
     });
 
-    const merged = [...retailItems, ...wholesaleItems].sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt)
-    );
+    const merged = [...retailItems, ...wholesaleItems];
 
     setItems(merged);
     setLoading(false);
@@ -159,15 +177,23 @@ export default function AdminApprovalsPage() {
     return { pending, retailPending, wholesalePending };
   }, [items]);
 
-  const filtered = useMemo(
-    () =>
-      items.filter((item) => {
+  const filtered = useMemo(() => {
+      const urgentSet = new Set(urgentKeys);
+      return items
+        .filter((item) => {
+          if (urgentOnly && !urgentSet.has(item.key)) return false;
         if (statusFilter !== "all" && item.status !== statusFilter) return false;
         if (kindFilter !== "all" && item.kind !== kindFilter) return false;
         return true;
-      }),
-    [items, statusFilter, kindFilter]
-  );
+      
+        })
+        .sort((a, b) => {
+          const au = urgentSet.has(a.key) ? 1 : 0;
+          const bu = urgentSet.has(b.key) ? 1 : 0;
+          if (au !== bu) return bu - au;
+          return b.createdAt.localeCompare(a.createdAt);
+        });
+    }, [items, statusFilter, kindFilter, urgentOnly, urgentKeys]);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
@@ -179,6 +205,17 @@ export default function AdminApprovalsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleUrgent(item.key)}
+                      className={
+                        urgentKeys.includes(item.key)
+                          ? "rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
+                          : "rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                      }
+                    >
+                      {urgentKeys.includes(item.key) ? "Acil ✓" : "Acil"}
+                    </button>
           <button
             type="button"
             onClick={() => void loadAllApprovals()}
@@ -198,6 +235,11 @@ export default function AdminApprovalsPage() {
       {message && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800">
           {message}
+        </div>
+      )}
+      {urgentKeys.length > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+          Uyarı: {urgentKeys.length} adet acil işaretli ilan listenin en üstünde önceliklendirildi.
         </div>
       )}
 
@@ -247,6 +289,17 @@ export default function AdminApprovalsPage() {
                 </button>
               ))}
             </div>
+              <button
+                type="button"
+                onClick={() => setUrgentOnly((v) => !v)}
+                className={
+                  urgentOnly
+                    ? "rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
+                    : "rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+                }
+              >
+                Acil ({urgentKeys.length})
+              </button>
           </div>
 
           {loading ? (
