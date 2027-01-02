@@ -1,363 +1,316 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import AuthScreen from "@/components/AuthModalOrPage";
-import { supabase } from "@/lib/supabase";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@supabase/supabase-js";
 
-interface WholesaleListing {
-  id: number;
-  owner_id: string;
-  category: string;
-  brand: string;
-  model: string;
-  lot_price: number;
-  min_qty: number;
-  stock_qty: number;
-  invoice_type: string;
-  city: string;
-  district: string;
-  description: string;
-  status: "pending" | "approved" | "rejected";
-  image_urls?: string[];
-  created_at?: string;
+type ApprovalStatus = "pending" | "approved" | "rejected";
+type SourceKind = "retail" | "wholesale";
+
+interface UnifiedApprovalItem {
+  key: string;
+  id: string | number;
+  kind: SourceKind;
+  title: string;
+  subtitle: string;
+  status: ApprovalStatus;
+  createdAt: string;
 }
 
-export default function AdminPage() {
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+function normalizeStatus(v: unknown): ApprovalStatus {
+  if (v === "approved" || v === "rejected") return v;
+  return "pending";
+}
+
+export default function AdminApprovalsPage() {
+  const [items, setItems] = useState<UnifiedApprovalItem[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("pending");
+  const [kindFilter, setKindFilter] = useState<"all" | SourceKind>("all");
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState("");
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
-  const [listings, setListings] = useState<WholesaleListing[]>([]);
-  const [statusFilter, setStatusFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
-  const [banner, setBanner] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
-
-  const loadListings = useCallback(async () => {
-    setErrorMsg(null);
-    const { data, error } = await supabase
-      .from("wholesale_listings")
-      .select("*")
-      .order("id", { ascending: false });
-
-    if (error) {
-      setErrorMsg(`İlanlar okunamadı: ${error.message}`);
+  const loadAllApprovals = useCallback(async () => {
+    if (!supabase) {
+      setMessage("Supabase ortam değişkenleri bulunamadı.");
+      setLoading(false);
       return;
     }
-    setListings((data as WholesaleListing[]) ?? []);
+
+    setLoading(true);
+    setMessage(null);
+
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
+    if (!user) {
+      setIsAdmin(false);
+      setLoading(false);
+      return;
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const adminFlag = Boolean(profile?.is_admin);
+    setIsAdmin(adminFlag);
+
+    if (!adminFlag) {
+      setLoading(false);
+      return;
+    }
+
+    const [retailRes, wholesaleRes] = await Promise.all([
+      supabase.from("listings").select("*").order("created_at", { ascending: false }),
+      supabase.from("wholesale_listings").select("*").order("created_at", { ascending: false }),
+    ]);
+
+    if (retailRes.error || wholesaleRes.error) {
+      setMessage(
+        retailRes.error?.message || wholesaleRes.error?.message || "Onay listesi yüklenemedi."
+      );
+    }
+
+    const retailItems: UnifiedApprovalItem[] = (retailRes.data ?? []).map((row: Record<string, unknown>) => {
+      const brand = String(row.brand ?? "").trim();
+      const model = String(row.model ?? "").trim();
+      const title = String(row.title ?? "").trim() || [brand, model].filter(Boolean).join(" ") || "İsimsiz İlan";
+      const storage = row.storage ? String(row.storage) : "-";
+      const price = row.price ? `₺${Number(row.price).toLocaleString("tr-TR")}` : "-";
+      return {
+        key: `retail-${String(row.id)}`,
+        id: row.id as string | number,
+        kind: "retail",
+        title,
+        subtitle: `${storage} · ${price}`,
+        status: normalizeStatus(row.status),
+        createdAt: String(row.created_at ?? ""),
+      };
+    });
+
+    const wholesaleItems: UnifiedApprovalItem[] = (wholesaleRes.data ?? []).map((row: Record<string, unknown>) => {
+      const brand = String(row.brand ?? "").trim();
+      const model = String(row.model ?? "").trim();
+      const title = String(row.title ?? "").trim() || [brand, model].filter(Boolean).join(" ") || "Toptan Lot";
+      const lotQty = row.lot_quantity ?? row.quantity ?? "-";
+      const price = row.price ?? row.unit_price;
+      const priceText = price ? `₺${Number(price).toLocaleString("tr-TR")}` : "-";
+      return {
+        key: `wholesale-${String(row.id)}`,
+        id: row.id as string | number,
+        kind: "wholesale",
+        title,
+        subtitle: `Lot: ${String(lotQty)} · ${priceText}`,
+        status: normalizeStatus(row.status),
+        createdAt: String(row.created_at ?? ""),
+      };
+    });
+
+    const merged = [...retailItems, ...wholesaleItems].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+
+    setItems(merged);
+    setLoading(false);
   }, []);
 
-  const loadSession = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const user = data.session?.user ?? null;
-
-      if (!user) {
-        setUserId(null);
-        setUserEmail("");
-        setIsAdmin(false);
-        setLoading(false);
-        return;
-      }
-
-      setUserId(user.id);
-      setUserEmail(user.email ?? "");
-
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      const adminOk = Boolean(prof?.is_admin);
-      setIsAdmin(adminOk);
-
-      if (adminOk) {
-        await loadListings();
-      }
-    } catch {
-      setErrorMsg("Yönetici yetkisi doğrulanamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, [loadListings]);
-
   useEffect(() => {
-    loadSession();
-    const { data: sub } = supabase.auth.onAuthStateChange(() => {
-      loadSession();
-    });
-    return () => {
-      sub.subscription.unsubscribe();
-    };
-  }, [loadSession]);
+    void loadAllApprovals();
+  }, [loadAllApprovals]);
 
-  async function updateListingStatus(id: number, nextStatus: "approved" | "rejected") {
-    setBusyId(id);
-    setBanner(null);
-    setErrorMsg(null);
-    try {
-      const { error } = await supabase
-        .from("wholesale_listings")
-        .update({ status: nextStatus })
-        .eq("id", id);
+  async function handleStatusChange(item: UnifiedApprovalItem, nextStatus: ApprovalStatus) {
+    if (!supabase) return;
+    setBusyKey(item.key);
+    setMessage(null);
 
-      if (error) {
-        setErrorMsg(`Durum güncellenemedi: ${error.message}`);
-        return;
-      }
+    const table = item.kind === "retail" ? "listings" : "wholesale_listings";
+    const { error } = await supabase
+      .from(table)
+      .update({ status: nextStatus })
+      .eq("id", item.id);
 
-      setListings((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
+    if (error) {
+      setMessage(`Durum güncellenemedi: ${error.message}`);
+    } else {
+      setItems((prev) =>
+        prev.map((row) => (row.key === item.key ? { ...row, status: nextStatus } : row))
       );
-      setBanner(
+      setMessage(
         nextStatus === "approved"
-          ? `#${id} numaralı ilan onaylandı ve /toptan vitrininde yayına alındı.`
-          : `#${id} numaralı ilan reddedildi.`
+          ? "İlan onaylandı ve vitrine aktarıldı."
+          : "İlan reddedildi."
       );
-    } finally {
-      setBusyId(null);
     }
+
+    setBusyKey(null);
   }
 
-  const filtered = listings.filter((item) =>
-    statusFilter === "all" ? true : item.status === statusFilter
+  const counts = useMemo(() => {
+    const pending = items.filter((i) => i.status === "pending").length;
+    const retailPending = items.filter((i) => i.kind === "retail" && i.status === "pending").length;
+    const wholesalePending = items.filter((i) => i.kind === "wholesale" && i.status === "pending").length;
+    return { pending, retailPending, wholesalePending };
+  }, [items]);
+
+  const filtered = useMemo(
+    () =>
+      items.filter((item) => {
+        if (statusFilter !== "all" && item.status !== statusFilter) return false;
+        if (kindFilter !== "all" && item.kind !== kindFilter) return false;
+        return true;
+      }),
+    [items, statusFilter, kindFilter]
   );
 
-  const pendingCount = listings.filter((i) => i.status === "pending").length;
-
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-indigo-900/70 bg-slate-900 sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <a
-              href="/"
-              className="rounded-full bg-gradient-to-br from-[#6366F1] to-[#7C3AED] text-white font-extrabold px-4 py-1 text-sm"
-            >
-              CEPIO ADMIN
-            </a>
-            <div>
-              <div className="text-sm font-extrabold text-white">Yönetim & İlan Onay Paneli</div>
-              <div className="text-[11px] text-indigo-300">
-                Onay bekleyen toptan ilan: {pendingCount}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <a href="/toptan" className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-semibold">
-              Toptan B2B
-            </a>
-            <a href="/" className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-semibold">
-              Ana Vitrin
-            </a>
-            {userId ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await supabase.auth.signOut();
-                  setUserId(null);
-                  setIsAdmin(false);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 font-bold text-white"
-              >
-                Çıkış ({userEmail.split("@")[0]})
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] font-bold text-white"
-              >
-                Giriş Yap
-              </button>
-            )}
-          </div>
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">Admin Onay Merkezi</h1>
+          <p className="text-sm text-slate-600">
+            Bekleyen: <strong>{counts.pending}</strong> (Perakende: {counts.retailPending} · Toptan: {counts.wholesalePending})
+          </p>
         </div>
-      </header>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadAllApprovals()}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+          >
+            Yenile
+          </button>
+          <Link
+            href="/"
+            className="rounded-lg bg-purple-700 px-3 py-2 text-xs font-bold text-white hover:bg-purple-800"
+          >
+            Vitrini Aç
+          </Link>
+        </div>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-        {loading ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-300">
-            Yetki kontrol ediliyor...
-          </div>
-        ) : !userId || !isAdmin ? (
-          <div className="max-w-lg mx-auto rounded-2xl border border-rose-500/40 bg-slate-900 p-6 space-y-3">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-rose-300">
-              Yetkisiz Erişim
-            </div>
-            <h1 className="text-lg font-extrabold text-white">
-              Bu sayfa yalnızca yönetici (admin) hesabına açıktır.
-            </h1>
-            {!userId && (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="px-4 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-sm font-bold text-white"
-              >
-                Yönetici Girişi Yap
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {banner && (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-4 py-3 text-sm text-emerald-200 font-semibold">
-                {banner}
-              </div>
-            )}
-            {errorMsg && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-sm text-rose-200 font-semibold">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                {(["pending", "approved", "rejected", "all"] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-3.5 py-2 rounded-lg ${
-                      statusFilter === st
-                        ? "bg-[#6366F1] text-white"
-                        : "bg-slate-900 border border-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {st === "pending"
-                      ? `Onay Bekleyen (${pendingCount})`
-                      : st === "approved"
-                      ? "Onaylananlar"
-                      : st === "rejected"
-                      ? "Reddedilenler"
-                      : "Tümü"}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={loadListings}
-                className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold"
-              >
-                Yenile
-              </button>
-            </div>
-
-            {filtered.length === 0 ? (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
-                Bu sekmede listelenecek ilan yok.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filtered.map((item) => (
-                  <article
-                    key={item.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                        <span className="text-indigo-300">#{item.id} • {item.category.toUpperCase()}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full ${
-                            item.status === "approved"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : item.status === "rejected"
-                              ? "bg-rose-500/20 text-rose-300"
-                              : "bg-amber-500/20 text-amber-300"
-                          }`}
-                        >
-                          {item.status === "approved"
-                            ? "ONAYLANDI"
-                            : item.status === "rejected"
-                            ? "REDDEDİLDİ"
-                            : "ONAY BEKLİYOR"}
-                        </span>
-                      </div>
-                      <h2 className="text-base font-extrabold text-white">
-                        {item.brand} {item.model}
-                      </h2>
-                      <p className="text-xs text-slate-400">{item.description}</p>
-                      <div className="text-xs text-slate-300 font-semibold pt-1">
-                        {item.lot_price.toLocaleString("tr-TR")} TL / adet • Min: {item.min_qty} • Stok: {item.stock_qty} • {item.invoice_type} • {item.city}/{item.district}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      
-                {Array.isArray(item.image_urls) && item.image_urls.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {item.image_urls.map((url, idx) => (
-                      <a
-                        key={`${item.id}-img-${idx}`}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="group relative block h-20 w-28 overflow-hidden rounded-lg border border-slate-700 bg-slate-950"
-                      >
-                        <img
-                          src={url}
-                          alt={`${item.brand} ${item.model} ${idx + 1}`}
-                          className="h-full w-full object-cover transition group-hover:scale-105"
-                          loading="lazy"
-                        />
-                        {idx === 0 && (
-                          <span className="absolute left-1 top-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] text-slate-200">
-                            Kapak
-                          </span>
-                        )}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              {item.status !== "approved" && (
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => updateListingStatus(item.id, "approved")}
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-xs font-extrabold text-white"
-                        >
-                          Onayla ve Yayınla
-                        </button>
-                      )}
-                      {item.status !== "rejected" && (
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => updateListingStatus(item.id, "rejected")}
-                          className="px-4 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-60 text-xs font-extrabold text-white"
-                        >
-                          Reddet
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </main>
-
-      {authModalOpen && (
-        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-xl max-w-lg w-full p-5 space-y-3 max-h-[92vh] overflow-y-auto relative">
-            <button
-              type="button"
-              onClick={() => setAuthModalOpen(false)}
-              className="absolute top-3 right-3 text-slate-500 font-bold"
-            >
-              ✕
-            </button>
-            <AuthScreen />
-          </div>
+      {message && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800">
+          {message}
         </div>
       )}
-    </div>
+
+      {isAdmin === false ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+          Bu ekran yalnızca yönetici (<code>profiles.is_admin = true</code>) hesapları içindir.
+        </div>
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {(["pending", "approved", "rejected", "all"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={
+                    statusFilter === st
+                      ? "rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      : "rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  }
+                >
+                  {st === "pending"
+                    ? "Onay Bekleyen"
+                    : st === "approved"
+                      ? "Onaylanan"
+                      : st === "rejected"
+                        ? "Reddedilen"
+                        : "Tümü"}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              {(["all", "retail", "wholesale"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className={
+                    kindFilter === k
+                      ? "rounded-lg bg-purple-700 px-3 py-1.5 text-xs font-bold text-white"
+                      : "rounded-lg border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-purple-800"
+                  }
+                >
+                  {k === "all" ? "Tüm Tipler" : k === "retail" ? "Perakende İlan" : "Toptan İlan"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-500">
+              Onay kuyruğu yükleniyor...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-500">
+              Bu filtrede gösterilecek ilan yok.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filtered.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span
+                        className={
+                          item.kind === "retail"
+                            ? "rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800"
+                            : "rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
+                        }
+                      >
+                        {item.kind === "retail" ? "Perakende İlan" : "Toptan İlan"}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {item.status}
+                      </span>
+                    </div>
+                    <h2 className="truncate text-base font-bold text-slate-900">{item.title}</h2>
+                    <p className="text-xs text-slate-500">{item.subtitle}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {item.status !== "approved" && (
+                      <button
+                        type="button"
+                        disabled={busyKey === item.key}
+                        onClick={() => void handleStatusChange(item, "approved")}
+                        className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        Onayla
+                      </button>
+                    )}
+                    {item.status !== "rejected" && (
+                      <button
+                        type="button"
+                        disabled={busyKey === item.key}
+                        onClick={() => void handleStatusChange(item, "rejected")}
+                        className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        Reddet
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </main>
   );
 }
