@@ -132,7 +132,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   telefon: "Telefon (Lot / Tekli)",
   accessory: "Aksesuar (Koli / Paket)",
   aksesuar: "Aksesuar (Koli / Paket)",
-  wearable: "Giyilebilir",
+  wearable: "Giyilebilir Teknoloji",
   repair: "Servis Parça",
 };
 
@@ -159,6 +159,7 @@ export default function ToptanPage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
+  const [showLoginPass, setShowLoginPass] = useState(false);
 
   const [listings, setListings] = useState<WholesaleListing[]>([]);
   const [urgentRequests, setUrgentRequests] = useState<UrgentRequest[]>([]);
@@ -495,7 +496,7 @@ export default function ToptanPage() {
       if (data) setUrgentRequests((prev) => [data as UrgentRequest, ...prev]);
       setModal(null);
       setSection("urgent");
-      showToast("2 saatlik acil talep onaylandı ve eşleşen tedarikçilere iletildi.");
+      showToast("acil talep onaylandı ve eşleşen tedarikçilere iletildi.");
     } finally {
       setSubmitting(false);
     }
@@ -654,9 +655,7 @@ export default function ToptanPage() {
               className={`mt-4 ${inputClass}`}
             />
             <input
-              type="password"
-              required
-              value={loginPassword}
+              type={showLoginPass ? "text" : "password"} required value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Şifre"
               className={`mt-3 ${inputClass}`}
@@ -907,7 +906,7 @@ export default function ToptanPage() {
                     ["low_qty", "Düşük Adet / Tekli"],
                     ["lot", "Telefon (Lot / Tekli)"],
                     ["accessory", "Aksesuar (Koli / Paket)"],
-                    ["wearable", "Giyilebilir"],
+                    ["wearable", "Giyilebilir Teknoloji"],
                     ["repair", "Servis Parça"],
                   ] as const
                 ).map(([k, lbl]) => (
@@ -1225,7 +1224,7 @@ export default function ToptanPage() {
             className="w-full max-w-lg space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-amber-800">2 Saatlik Acil / Tekli Talep Aç</h2>
+              <h2 className="text-lg font-extrabold text-amber-800">Acil / Tekli Talep Aç</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
@@ -1239,7 +1238,7 @@ export default function ToptanPage() {
               <select value={uCat} onChange={(e) => setUCat(e.target.value)} className={inputClass}>
                 <option value="lot">Telefon (Lot / Tekli)</option>
                 <option value="accessory">Aksesuar (Koli / Paket)</option>
-                <option value="wearable">Giyilebilir</option>
+                <option value="wearable">Giyilebilir Teknoloji</option>
                 <option value="repair">Servis Parça</option>
               </select>
               <select value={uBrandSel} onChange={(e) => setUBrandSel(e.target.value)} className={inputClass}>
@@ -1485,7 +1484,7 @@ export default function ToptanPage() {
               >
                 <option value="lot">Telefon (Lot / Tekli)</option>
                 <option value="accessory">Aksesuar (Koli / Paket)</option>
-                <option value="wearable">Giyilebilir</option>
+                <option value="wearable">Giyilebilir Teknoloji</option>
                 <option value="repair">Servis Parça</option>
               </select>
               <input

@@ -14,7 +14,7 @@ interface Props {
 const ALL_CATEGORIES = [
   { key: "lot", label: "Telefon Lot" },
   { key: "accessory", label: "Aksesuar Koli" },
-  { key: "wearable", label: "Giyilebilir" },
+  { key: "wearable", label: "Giyilebilir Teknoloji" },
   { key: "repair", label: "Servis Parça" },
 ];
 
@@ -218,6 +218,7 @@ export default function SupplierPrefsModal({
           />
           Eşleşen 2 saatlik acil taleplerde bana bildirim/kutu düşsün
         </label>
+        <p className="mt-2 text-xs font-semibold text-slate-600">Bildirim Hedefi: Onaylı hesap e-postası ve uygulama içi Acil Havuz ekranı.</p>
 
         <div className="mt-5 flex justify-end gap-2">
           <button

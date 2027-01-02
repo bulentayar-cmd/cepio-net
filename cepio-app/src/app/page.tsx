@@ -118,6 +118,9 @@ export default function HomePage() {
   const [onlySwapAllowed, setOnlySwapAllowed] = useState(false);
 
   const [modal, setModal] = useState<ModalMode>(null);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [showB2bPass, setShowB2bPass] = useState(false);
+  const [pendingCreateAfterAuth, setPendingCreateAfterAuth] = useState(false);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [detailImageIdx, setDetailImageIdx] = useState(0);
   const [messages, setMessages] = useState<DetailMessage[]>([]);
@@ -357,7 +360,7 @@ export default function HomePage() {
         const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
         const { error: upErr } = await supabase.storage.from("listings").upload(safeName, file, { upsert: false });
         if (upErr) {
-          setFormError(upErr.message || "Fotoğraf yüklenemedi.");
+          setFormError(upErr.message?.toLowerCase().includes("bucket") ? "Depolama alanı (listings bucket) bulunamadı; Supabase Storage ayarını kontrol edin." : (upErr.message || "Fotoğraf yüklenemedi."));
           continue;
         }
         const { data: pub } = supabase.storage.from("listings").getPublicUrl(safeName);
@@ -562,10 +565,7 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                resetForm();
-                setModal("create");
-              }}
+              onClick={() => { if (!currentUser) { setPendingCreateAfterAuth(true); setFormError("İlan vermek için önce giriş yapın."); setModal("auth"); return; } resetForm(); setModal("create"); }}
               className="rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-bold text-white hover:bg-violet-600"
             >
               + İlan Ver
@@ -612,13 +612,10 @@ export default function HomePage() {
                 Kozmetik dereceli, IMEI beyanlı perakende ilanları inceleyin veya onaylı esnaf girişiyle kapalı devre B2B havuzuna katılın.
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2.5">
+            <div className="hidden sm:flex shrink-0 flex-wrap gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  resetForm();
-                  setModal("create");
-                }}
+                onClick={() => { if (!currentUser) { setPendingCreateAfterAuth(true); setFormError("İlan vermek için önce giriş yapın."); setModal("auth"); return; } resetForm(); setModal("create"); }}
                 className="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
               >
                 + Ücretsiz İlan Ver
@@ -641,7 +638,8 @@ export default function HomePage() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[290px_1fr]">
           {/* Detaylı Sol Arama & Filtre Ekranı */}
-          <aside className="h-fit rounded-2xl border border-slate-300 bg-white p-4 shadow-sm lg:sticky lg:top-20 space-y-4">
+          <div className="mb-3 lg:hidden"><button type="button" onClick={() => setMobileFilterOpen((v) => !v)} className="w-full rounded-xl border border-violet-400 bg-white py-2.5 text-xs font-extrabold text-violet-900">Detaylı Arama</button></div>
+          <aside className={`${mobileFilterOpen ? "block" : "hidden"} lg:block h-fit rounded-2xl border border-slate-300 bg-white p-4 shadow-sm lg:sticky lg:top-20 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <h2 className="text-sm font-extrabold text-slate-950">Detaylı Arama</h2>
               <button
@@ -1245,9 +1243,7 @@ export default function HomePage() {
               className={inputClass}
             />
             <input
-              type="password"
-              required
-              value={b2bPassword}
+              type={showB2bPass ? "text" : "password"} required value={b2bPassword}
               onChange={(e) => setB2bPassword(e.target.value)}
               placeholder="Şifre"
               className={inputClass}
@@ -1277,7 +1273,7 @@ export default function HomePage() {
               });
               setSubmitting(false);
               if (error) setFormError(error.message);
-              else setModal(null);
+              else { const goCreate = pendingCreateAfterAuth; setPendingCreateAfterAuth(false); if (goCreate) { resetForm(); setModal("create"); } else { setModal(null); } }
             }}
             className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
           >
