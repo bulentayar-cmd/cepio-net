@@ -1425,7 +1425,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Seçiniz</option>
+                <option value="">Seçenek seçiniz</option>
                 <option value="100">%100 (Sıfır / Yeni)</option>
                 <option value="95">%95 - %99</option>
                 <option value="90">%90 - %94</option>
@@ -1486,7 +1486,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Renk seçin</option>
+                <option value="">Renk seçiniz</option>
                 <option value="Siyah">Siyah</option>
                 <option value="Beyaz">Beyaz</option>
                 <option value="Titanyum Doğal">Titanyum Doğal</option>
