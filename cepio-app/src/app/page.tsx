@@ -412,7 +412,6 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-  const orderedListings = [...filteredListings].sort((a: any, b: any) => Number(Boolean(b?.is_urgent)) - Number(Boolean(a?.is_urgent)));
     const minVal = minPrice ? Number(minPrice) : null;
     const maxVal = maxPrice ? Number(maxPrice) : null;
 
@@ -462,6 +461,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
     maxPrice,
     searchQuery,
   ]);
+  const orderedListings = useMemo(() => [...filteredListings].sort((a: any, b: any) => Number(Boolean(b?.is_urgent)) - Number(Boolean(a?.is_urgent))), [filteredListings]);
 
   const resetCreateForm = useCallback(() => {
     const defaultCity = "İstanbul";
