@@ -213,17 +213,6 @@ export default function AdminApprovalsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void toggleUrgent(item)}
-                      className={
-                        item.isUrgent
-                          ? "rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
-                          : "rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
-                      }
-                    >
-                      {item.isUrgent ? "Acil ✓" : "Acil"}
-                    </button>
           <button
             type="button"
             onClick={() => void loadAllApprovals()}
