@@ -96,3 +96,38 @@ export const DISTRICT_CATALOG: Record<string, string[]> = {
   Gaziantep: ["Şahinbey", "Şehitkamil"],
   Kocaeli: ["İzmit", "Gebze"],
 };
+export const CATEGORY_OPTIONS = [
+  "Telefon",
+  "Tablet",
+  "Giyilebilir Teknoloji",
+  "Aksesuar",
+] as const;
+
+export const CITY_OPTIONS = [
+  "İstanbul",
+  "Ankara",
+  "İzmir",
+  "Bursa",
+  "Antalya",
+  "Adana",
+  "Konya",
+  "Gaziantep",
+  "Kocaeli",
+] as const;
+
+export const CONDITION_OPTIONS = [
+  "Sıfır (Kapalı Kutu)",
+  "İkinci El - Çok İyi",
+  "İkinci El - İyi",
+  "Yenilenmiş",
+] as const;
+
+export function normalizeCategory(value: string): string {
+  const v = (value || "").trim().toLowerCase();
+  if (v.includes("tablet")) return "Tablet";
+  if (v.includes("giyilebilir") || v.includes("saat") || v.includes("wearable")) {
+    return "Giyilebilir Teknoloji";
+  }
+  if (v.includes("aksesuar") || v.includes("accessory")) return "Aksesuar";
+  return "Telefon";
+}

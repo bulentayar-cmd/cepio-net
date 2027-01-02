@@ -1,1332 +1,1341 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { isAdminUser } from "@/lib/adminGuard";
-import { validateImageFile } from "@/lib/catalog";
+import {
+  BRAND_CATALOG,
+  CATEGORY_OPTIONS,
+  CITY_OPTIONS,
+  CONDITION_OPTIONS,
+  DISTRICT_CATALOG,
+  MODEL_CATALOG,
+  normalizeCategory,
+  validateImageFile,
+} from "@/lib/catalog";
+import { buildAuthCallbackUrl, getPostAuthRedirect } from "@/lib/authRedirect";
+import SupplierPrefsModal from "@/components/SupplierPrefsModal";
 
-type Category = "plus" | "phone" | "tablet" | "accessory" | "repair";
-type SortKey = "newest" | "price_asc" | "price_desc";
-type ModalMode = "create" | "detail" | "auth" | "wholesale_login" | null;
+type ListingStatus = "pending" | "approved" | "rejected" | "sold";
+type MainTab = "all" | "phone" | "tablet" | "wearable" | "accessory";
+type ModalMode = null | "auth" | "create" | "detail" | "b2b" | "prefs";
+type AuthTab = "login" | "register" | "reset";
 
-interface Listing {
-  id: number | string;
+interface ListingItem {
+  id: string;
+  user_id?: string | null;
+  title?: string | null;
+  category?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  storage?: string | null;
+  color?: string | null;
+  condition?: string | null;
+  battery_health?: number | null;
+  price?: number | null;
+  city?: string | null;
+  district?: string | null;
+  description?: string | null;
+  seller_name?: string | null;
+  seller_phone?: string | null;
+  images?: string[] | null;
+  status?: ListingStatus | string | null;
+  created_at?: string | null;
+}
+
+interface ListingFormState {
   title: string;
+  category: string;
   brand: string;
   model: string;
-  category: string;
-  price: number;
+  storage: string;
+  color: string;
+  condition: string;
+  batteryHealth: string;
+  price: string;
   city: string;
   district: string;
-  battery_health?: number | null;
-  storage?: string | null;
-  condition?: string | null;
-  cosmetic_grade?: string | null;
-  replaced_parts?: string | null;
-  imei_checked?: boolean | null;
-  warranty?: string | null;
   description: string;
-  phone?: string | null;
-  images?: string[] | null;
-  swap_allowed?: boolean | null;
-  is_featured?: boolean | null;
-  is_wholesale?: boolean | null;
-  status?: string | null;
-  user_id?: string | null;
-  created_at?: string;
+  sellerName: string;
+  sellerPhone: string;
 }
 
-interface DetailMessage {
-  id: string;
-  sender: string;
-  body: string;
-  created_at: string;
-}
+const STORAGE_BUCKET = "listings";
+const FALLBACK_BUCKETS = ["listings", "listing-images", "public"];
 
-const BRAND_CATALOG = [
-  "Apple",
-  "Samsung",
-  "Xiaomi",
-  "Redmi",
-  "POCO",
-  "Huawei",
-  "Honor",
-  "Oppo",
-  "Realme",
-  "Nothing",
-  "Diğer (Elle Yaz)",
-];
-
-const CITY_CATALOG = [
-  "İstanbul",
-  "Ankara",
-  "İzmir",
-  "Bursa",
-  "Antalya",
-  "Adana",
-  "Konya",
-  "Gaziantep",
-  "Kocaeli",
-  "Diğer (Elle Yaz)",
-];
-
-const CATEGORY_LABELS: Record<string, string> = {
-  plus: "Plus Öne Çıkanlar",
-  phone: "Telefon",
-  telefon: "Telefon",
-  tablet: "Tablet",
-  accessory: "Aksesuar",
-  aksesuar: "Aksesuar",
-  repair: "Teknik Servis",
+const INITIAL_FORM: ListingFormState = {
+  title: "",
+  category: "Telefon",
+  brand: "Apple",
+  model: "iPhone 15 Pro",
+  storage: "256 GB",
+  color: "",
+  condition: "İkinci El - Çok İyi",
+  batteryHealth: "92",
+  price: "",
+  city: "İstanbul",
+  district: "Kadıköy",
+  description: "",
+  sellerName: "",
+  sellerPhone: "",
 };
 
-const DRAFT_STORAGE_KEY = "cepio_retail_draft_v4";
+const TAB_ITEMS: Array<{ key: MainTab; label: string }> = [
+  { key: "all", label: "Tüm İlanlar" },
+  { key: "phone", label: "Telefon" },
+  { key: "tablet", label: "Tablet" },
+  { key: "wearable", label: "Giyilebilir Teknoloji" },
+  { key: "accessory", label: "Aksesuar" },
+];
 
-function normalizeCategory(raw?: string | null): Category | "lot" {
-  const v = (raw || "").toLowerCase().trim();
-  if (v === "lot" || v === "toptan") return "lot";
-  if (v === "plus") return "plus";
-  if (v === "tablet") return "tablet";
-  if (v === "accessory" || v === "aksesuar") return "accessory";
-  if (v === "repair") return "repair";
+const LABEL_CLASS = "mb-1 block text-xs font-bold text-slate-800";
+const INPUT_CLASS =
+  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-violet-600";
+
+function formatPriceTRY(value?: number | null): string {
+  if (typeof value !== "number" || Number.isNaN(value) || value <= 0) {
+    return "Fiyat Sorunuz";
+  }
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function getCategoryBucket(category?: string | null): MainTab {
+  const norm = normalizeCategory(category || "").toLowerCase();
+  if (norm.includes("tablet")) return "tablet";
+  if (norm.includes("giyilebilir") || norm.includes("saat") || norm.includes("wearable")) {
+    return "wearable";
+  }
+  if (norm.includes("aksesuar") || norm.includes("accessory")) return "accessory";
   return "phone";
 }
 
-export default function HomePage() {
-  const router = useRouter();
+function mapUploadError(message?: string): string {
+  const lower = (message || "").toLowerCase();
+  if (lower.includes("bucket") || lower.includes("not found")) {
+    return "Depolama alanı (listings bucket) bulunamadı; Supabase Storage ayarını kontrol edin.";
+  }
+  if (lower.includes("row-level security") || lower.includes("policy")) {
+    return "Fotoğraf yükleme yetkisi reddedildi; oturum ve Storage politikalarını kontrol edin.";
+  }
+  return message || "Fotoğraf yüklenemedi.";
+}
 
+export default function CepioHomePage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [pageError, setPageError] = useState<string | null>(null);
+  const [listings, setListings] = useState<ListingItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Filtreler
-  const [activeTab, setActiveTab] = useState<"all" | Category>("all");
-  const [selectedBrandKey, setSelectedBrandKey] = useState<string>("all");
-  const [cosmeticFilter, setCosmeticFilter] = useState<string>("all");
-  const [partsFilter, setPartsFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sort, setSort] = useState<SortKey>("newest");
-  const [onlyZeroCondition, setOnlyZeroCondition] = useState(false);
-  const [onlyImeiChecked, setOnlyImeiChecked] = useState(false);
-  const [onlySwapAllowed, setOnlySwapAllowed] = useState(false);
+  const [activeTab, setActiveTab] = useState<MainTab>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedBrand, setSelectedBrand] = useState<string>("all");
+  const [selectedCity, setSelectedCity] = useState<string>("all");
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("all");
+  const [minPrice, setMinPrice] = useState<string>("");
+  const [maxPrice, setMaxPrice] = useState<string>("");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
 
   const [modal, setModal] = useState<ModalMode>(null);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const [showB2bPass, setShowB2bPass] = useState(false);
-  const [pendingCreateAfterAuth, setPendingCreateAfterAuth] = useState(false);
-  const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [detailImageIdx, setDetailImageIdx] = useState(0);
-  const [messages, setMessages] = useState<DetailMessage[]>([]);
-  const [msgInput, setMsgInput] = useState("");
-  const [msgSending, setMsgSending] = useState(false);
-  const [msgFeedback, setMsgFeedback] = useState<string | null>(null);
+  const [pendingCreateAfterAuth, setPendingCreateAfterAuth] = useState<boolean>(false);
+  const [selectedListing, setSelectedListing] = useState<ListingItem | null>(null);
 
-  const [submitting, setSubmitting] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(false);
+  // Auth state
+  const [authTab, setAuthTab] = useState<AuthTab>("login");
+  const [authEmail, setAuthEmail] = useState<string>("");
+  const [authPassword, setAuthPassword] = useState<string>("");
+  const [showAuthPassword, setShowAuthPassword] = useState<boolean>(false);
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+
+  // B2B quick login state
+  const [b2bEmail, setB2bEmail] = useState<string>("");
+  const [b2bPassword, setB2bPassword] = useState<string>("");
+  const [showB2bPass, setShowB2bPass] = useState<boolean>(false);
+  const [b2bBusy, setB2bBusy] = useState<boolean>(false);
+  const [b2bError, setB2bError] = useState<string | null>(null);
+
+  // Create listing state
+  const [form, setForm] = useState<ListingFormState>(INITIAL_FORM);
+  const [customModelMode, setCustomModelMode] = useState<boolean>(false);
+  const [customDistrictMode, setCustomDistrictMode] = useState<boolean>(false);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [formBusy, setFormBusy] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [fCat, setFCat] = useState<Category>("phone");
-  const [fBrandSel, setFBrandSel] = useState("Apple");
-  const [fBrandCustom, setFBrandCustom] = useState("");
-  const [fModel, setFModel] = useState("");
-  const [fPrice, setFPrice] = useState("");
-  const [fBattery, setFBattery] = useState("");
-  const [fStorage, setFStorage] = useState("128 GB");
-  const [fCondition, setFCondition] = useState("İkinci El - Temiz");
-  const [fCosmetic, setFCosmetic] = useState("A (Çok Temiz)");
-  const [fReplacedParts, setFReplacedParts] = useState("Değişensiz / Orijinal");
-  const [fImeiChecked, setFImeiChecked] = useState(true);
-  const [fWarranty, setFWarranty] = useState("Yok");
-  const [fCitySel, setFCitySel] = useState("İstanbul");
-  const [fCityCustom, setFCityCustom] = useState("");
-  const [fDistrict, setFDistrict] = useState("Kadıköy");
-  const [fPhone, setFPhone] = useState("");
-  const [fDesc, setFDesc] = useState("");
-  const [fImages, setFImages] = useState<string[]>([]);
-  const [fSwap, setFSwap] = useState(false);
-  const [fFeatured, setFFeatured] = useState(false);
-  const [kvkkAccepted, setKvkkAccepted] = useState(false);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
-
-  const [b2bEmail, setB2bEmail] = useState("");
-  const [b2bPassword, setB2bPassword] = useState("");
-  const [b2bError, setB2bError] = useState<string | null>(null);
-  const [b2bLoading, setB2bLoading] = useState(false);
-
-  const fetchRetailListings = useCallback(async (uid?: string | null) => {
-    setLoading(true);
-    setPageError(null);
-    try {
-      const { data, error } = await supabase
-        .from("listings")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        setPageError(error.message || "İlanlar yüklenemedi.");
-        setListings([]);
-        return;
-      }
-
-      const retailOnly = ((data as Listing[]) ?? []).filter((item) => {
-        const cat = normalizeCategory(item.category);
-        const statusOk =
-          !item.status ||
-          item.status === "approved" ||
-          (uid && item.user_id === uid);
-        return statusOk && !item.is_wholesale && cat !== "lot";
-      });
-      setListings(retailOnly);
-    } catch {
-      setPageError("İlan verisine bağlanırken beklenmeyen bir hata oluştu.");
-      setListings([]);
-    } finally {
-      setLoading(false);
-    }
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
   }, []);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!active) return;
-      const u = data.session?.user ?? null;
-      setCurrentUser(u);
-      void fetchRetailListings(u?.id ?? null);
-    })();
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      const u = session?.user ?? null;
-      setCurrentUser(u);
-      void fetchRetailListings(u?.id ?? null);
-    });
-    return () => {
-      active = false;
-      authListener.subscription.unsubscribe();
-    };
-  }, [fetchRetailListings]);
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
-  const clearFilters = () => {
-    setActiveTab("all");
-    setSelectedBrandKey("all");
-    setCosmeticFilter("all");
-    setPartsFilter("all");
-    setSearch("");
-    setCity("");
-    setDistrict("");
-    setMinPrice("");
-    setMaxPrice("");
-    setSort("newest");
-    setOnlyZeroCondition(false);
-    setOnlyImeiChecked(false);
-    setOnlySwapAllowed(false);
-  };
-
-  const openDetailModal = async (item: Listing) => {
-    setSelectedListing(item);
-    setDetailImageIdx(0);
-    setMsgFeedback(null);
-    setMsgInput("");
-    setModal("detail");
-
-    const { data, error } = await supabase
-      .from("listing_messages")
-      .select("id, sender_email, message, created_at")
-      .eq("listing_id", item.id)
-      .order("created_at", { ascending: true });
-
-    if (!error && data) {
-      setMessages(
-        data.map((m) => ({
-          id: String(m.id),
-          sender: m.sender_email || "Kullanıcı",
-          body: m.message,
-          created_at: m.created_at,
-        }))
-      );
-    } else {
-      setMessages([]);
-    }
-  };
-
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedListing) return;
-    const text = msgInput.trim();
-    if (!text) return;
-
-    setMsgSending(true);
-    setMsgFeedback(null);
-    try {
-      const senderLabel = currentUser?.email || "Misafir Alıcı";
-      const { data, error } = await supabase
-        .from("listing_messages")
-        .insert({
-          listing_id: selectedListing.id,
-          sender_id: currentUser?.id ?? null,
-          sender_email: senderLabel,
-          message: text,
-        })
-        .select("id, sender_email, message, created_at")
-        .single();
-
-      if (error) {
-        setMessages((prev) => [
-          ...prev,
-          { id: `local-${Date.now()}`, sender: senderLabel, body: text, created_at: new Date().toISOString() },
-        ]);
-        setMsgFeedback("Mesaj ekrana eklendi (veritabanı yazma izni bekleniyor).");
-      } else if (data) {
-        setMessages((prev) => [
-          ...prev,
-          { id: String(data.id), sender: data.sender_email || senderLabel, body: data.message, created_at: data.created_at },
-        ]);
-        setMsgFeedback("Mesaj satıcıya iletildi.");
-      }
-      setMsgInput("");
-    } finally {
-      setMsgSending(false);
-    }
-  };
-
-  const handleWholesaleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setB2bError(null);
-    setB2bLoading(true);
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: b2bEmail.trim(),
-        password: b2bPassword,
-      });
-      if (error || !data.user) {
-        setB2bError(error?.message || "Kullanıcı adı veya şifre hatalı.");
-        return;
-      }
-      setB2bPassword("");
-      setModal(null);
-      router.push("/toptan");
-    } finally {
-      setB2bLoading(false);
-    }
-  };
-
-  const resetForm = useCallback(() => {
-    setFCat("phone");
-    setFBrandSel("Apple");
-    setFBrandCustom("");
-    setFModel("");
-    setFPrice("");
-    setFBattery("");
-    setFStorage("128 GB");
-    setFCondition("İkinci El - Temiz");
-    setFCosmetic("A (Çok Temiz)");
-    setFReplacedParts("Değişensiz / Orijinal");
-    setFImeiChecked(true);
-    setFWarranty("Yok");
-    setFCitySel("İstanbul");
-    setFCityCustom("");
-    setFDistrict("Kadıköy");
-    setFPhone("");
-    setFDesc("");
-    setFImages([]);
-    setFSwap(false);
-    setFFeatured(false);
-    setKvkkAccepted(false);
-    setFormError(null);
-  }, []);
-
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setFormError(null);
-    setPhotoBusy(true);
-    try {
-      const uploaded: string[] = [];
-      for (const file of Array.from(files)) {
-        const vErr = validateImageFile(file);
-        if (vErr) {
-          setFormError(vErr);
-          continue;
-        }
-        const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const { error: upErr } = await supabase.storage.from("listings").upload(safeName, file, { upsert: false });
-        if (upErr) {
-          setFormError(upErr.message?.toLowerCase().includes("bucket") ? "Depolama alanı (listings bucket) bulunamadı; Supabase Storage ayarını kontrol edin." : (upErr.message || "Fotoğraf yüklenemedi."));
-          continue;
-        }
-        const { data: pub } = supabase.storage.from("listings").getPublicUrl(safeName);
-        if (pub?.publicUrl) uploaded.push(pub.publicUrl);
-      }
-      if (uploaded.length > 0) setFImages((prev) => [...prev, ...uploaded].slice(0, 6));
-    } finally {
-      setPhotoBusy(false);
-      e.target.value = "";
-    }
-  };
-
-  const handleCreateSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    if (!currentUser) {
-      setFormError("İlan yayınlamak için önce Giriş yapmalısınız.");
-      return;
-    }
-    if (!kvkkAccepted) {
-      setFormError("KVKK onay kutusunu işaretleyin.");
-      return;
-    }
-    const finalBrand = fBrandSel === "Diğer (Elle Yaz)" ? fBrandCustom.trim() : fBrandSel;
-    const finalCity = fCitySel === "Diğer (Elle Yaz)" ? fCityCustom.trim() : fCitySel;
-    if (!finalBrand || !fModel.trim()) {
-      setFormError("Marka ve model alanları zorunludur.");
-      return;
-    }
-    const numericPrice = Number(fPrice);
-    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      setFormError("Geçerli bir fiyat girin.");
-      return;
-    }
-
-    setSubmitting(true);
+  const fetchListings = useCallback(async () => {
+    setLoading(true);
     try {
       const { data, error } = await supabase
         .from("listings")
-        .insert({
-          title: `${finalBrand} ${fModel.trim()}`,
-          brand: finalBrand,
-          model: fModel.trim(),
-          category: fCat,
-          price: numericPrice,
-          battery_health: fBattery ? Number(fBattery) : null,
-          storage: fStorage.trim() || null,
-          condition: fCondition,
-          cosmetic_grade: fCosmetic,
-          replaced_parts: fReplacedParts,
-          imei_checked: fImeiChecked,
-          warranty: fWarranty,
-          city: finalCity || "İstanbul",
-          district: fDistrict.trim() || "Kadıköy",
-          phone: fPhone.trim() || null,
-          description: fDesc.trim(),
-          images: fImages,
-          swap_allowed: fSwap,
-          is_featured: fFeatured,
-          is_wholesale: false,
-          status: "pending",
-          user_id: currentUser.id,
-        })
         .select("*")
-        .single();
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .limit(120);
 
       if (error) {
-        setFormError(error.message || "İlan kaydedilemedi.");
-        return;
+        const fallback = await supabase
+          .from("listings")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(120);
+        if (!fallback.error && Array.isArray(fallback.data)) {
+          setListings(fallback.data as ListingItem[]);
+        } else {
+          showToast("İlanlar yüklenirken bir sorun oluştu.");
+        }
+      } else {
+        setListings((data || []) as ListingItem[]);
       }
-      if (data) setListings((prev) => [data as Listing, ...prev]);
-      try {
-        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-      } catch {}
-      resetForm();
-      setModal(null);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    void fetchListings();
+
+    supabase.auth.getUser().then(({ data }) => {
+      setCurrentUser(data.user ?? null);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user ?? null);
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [fetchListings]);
 
   const brandOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const item of listings) {
-      const key = (item.brand || "Diğer").trim();
-      map.set(key, (map.get(key) ?? 0) + 1);
-    }
-    return Array.from(map.entries()).map(([key, count]) => ({ key, label: key, count }));
+    const set = new Set<string>(BRAND_CATALOG || ["Apple", "Samsung", "Xiaomi", "Redmi", "POCO"]);
+    listings.forEach((item) => {
+      if (item.brand) set.add(item.brand);
+    });
+    return Array.from(set);
   }, [listings]);
 
-  const filteredListings = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const minP = minPrice ? Number(minPrice) : null;
-    const maxP = maxPrice ? Number(maxPrice) : null;
+  const modelOptionsForForm = useMemo(() => {
+    const dict = MODEL_CATALOG || {};
+    return dict[form.brand] || ["Diğer Model"];
+  }, [form.brand]);
 
-    const list = listings.filter((item) => {
-      const cat = normalizeCategory(item.category);
-      if (cat === "lot" || item.is_wholesale) return false;
-      if (activeTab === "plus" && !item.is_featured) return false;
-      if (activeTab !== "all" && activeTab !== "plus" && cat !== activeTab) return false;
-      if (onlyZeroCondition && item.condition !== "Sıfır / Kapalı Kutu") return false;
-      if (onlyImeiChecked && !item.imei_checked) return false;
-      if (onlySwapAllowed && !item.swap_allowed) return false;
-      if (selectedBrandKey !== "all" && (item.brand || "").toLowerCase() !== selectedBrandKey.toLowerCase()) return false;
-      if (cosmeticFilter !== "all" && !(item.cosmetic_grade || "").startsWith(cosmeticFilter)) return false;
-      if (partsFilter !== "all" && !(item.replaced_parts || "").toLowerCase().includes(partsFilter.toLowerCase())) return false;
-      if (city && !(item.city || "").toLowerCase().includes(city.toLowerCase())) return false;
-      if (district && !(item.district || "").toLowerCase().includes(district.toLowerCase())) return false;
-      if (minP !== null && Number.isFinite(minP) && item.price < minP) return false;
-      if (maxP !== null && Number.isFinite(maxP) && item.price > maxP) return false;
+  const districtOptionsForForm = useMemo(() => {
+    const dict = DISTRICT_CATALOG || {};
+    return dict[form.city] || ["Merkez"];
+  }, [form.city]);
+
+  const filterDistrictOptions = useMemo(() => {
+    if (selectedCity === "all") return [];
+    const dict = DISTRICT_CATALOG || {};
+    const fromCatalog = dict[selectedCity] || [];
+    const fromListings = listings
+      .filter((x) => x.city === selectedCity && x.district)
+      .map((x) => x.district as string);
+    return Array.from(new Set([...fromCatalog, ...fromListings]));
+  }, [selectedCity, listings]);
+
+  const filteredListings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const minVal = minPrice ? Number(minPrice) : null;
+    const maxVal = maxPrice ? Number(maxPrice) : null;
+
+    return listings.filter((item) => {
+      if (activeTab !== "all" && getCategoryBucket(item.category) !== activeTab) {
+        return false;
+      }
+      if (selectedBrand !== "all" && (item.brand || "") !== selectedBrand) {
+        return false;
+      }
+      if (selectedCity !== "all" && (item.city || "") !== selectedCity) {
+        return false;
+      }
+      if (selectedDistrict !== "all" && (item.district || "") !== selectedDistrict) {
+        return false;
+      }
+      if (typeof minVal === "number" && !Number.isNaN(minVal) && minVal > 0) {
+        if ((item.price || 0) < minVal) return false;
+      }
+      if (typeof maxVal === "number" && !Number.isNaN(maxVal) && maxVal > 0) {
+        if ((item.price || 0) > maxVal) return false;
+      }
       if (q) {
-        const hay = `${item.title} ${item.brand} ${item.model} ${item.city} ${item.district} ${item.description}`.toLowerCase();
+        const hay = [
+          item.title,
+          item.brand,
+          item.model,
+          item.storage,
+          item.city,
+          item.district,
+          item.description,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-
-    return [...list].sort((a, b) => {
-      if (sort === "price_asc") return a.price - b.price;
-      if (sort === "price_desc") return b.price - a.price;
-      return Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured));
-    });
   }, [
     listings,
     activeTab,
-    onlyZeroCondition,
-    onlyImeiChecked,
-    onlySwapAllowed,
-    selectedBrandKey,
-    cosmeticFilter,
-    partsFilter,
-    city,
-    district,
+    selectedBrand,
+    selectedCity,
+    selectedDistrict,
     minPrice,
     maxPrice,
-    search,
-    sort,
+    searchQuery,
   ]);
 
-  const inputClass =
-    "w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-violet-700 focus:outline-none";
+  const resetCreateForm = useCallback(() => {
+    const defaultCity = "İstanbul";
+    const defaultBrand = "Apple";
+    const defaultModel = (MODEL_CATALOG?.[defaultBrand]?.[0]) || "iPhone 15 Pro";
+    const defaultDistrict = (DISTRICT_CATALOG?.[defaultCity]?.[0]) || "Kadıköy";
+    setForm({
+      ...INITIAL_FORM,
+      brand: defaultBrand,
+      model: defaultModel,
+      city: defaultCity,
+      district: defaultDistrict,
+      sellerName: currentUser?.user_metadata?.full_name || "",
+    });
+    setCustomModelMode(false);
+    setCustomDistrictMode(false);
+    setImageFiles([]);
+    setFormError(null);
+  }, [currentUser]);
 
-  const labelClass = "mb-1 block text-xs font-bold text-slate-900";
+  const handleOpenCreateListing = useCallback(() => {
+    if (!currentUser) {
+      setPendingCreateAfterAuth(true);
+      setAuthTab("login");
+      setAuthMessage("İlan vermek için önce giriş yapın; giriş sonrası ilan sayfasına geçeceksiniz.");
+      setModal("auth");
+      return;
+    }
+    resetCreateForm();
+    setModal("create");
+  }, [currentUser, resetCreateForm]);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthMessage(null);
+
+    try {
+      const email = authEmail.trim();
+      if (!email) {
+        setAuthMessage("E-posta adresi zorunludur.");
+        return;
+      }
+
+      if (authTab === "reset") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: buildAuthCallbackUrl("/"),
+        });
+        if (error) {
+          setAuthMessage(error.message);
+        } else {
+          setAuthMessage("Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.");
+        }
+        return;
+      }
+
+      if (authTab === "register") {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password: authPassword,
+          options: { emailRedirectTo: buildAuthCallbackUrl("/") },
+        });
+        if (error) {
+          setAuthMessage(error.message);
+        } else {
+          setAuthMessage("Kayıt oluşturuldu. E-posta doğrulamasından sonra giriş yapabilirsiniz.");
+        }
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password: authPassword,
+      });
+      if (error) {
+        setAuthMessage(error.message);
+        return;
+      }
+
+      setCurrentUser(data.user ?? null);
+      const nextRoute = getPostAuthRedirect("/");
+      const shouldOpenCreate = pendingCreateAfterAuth;
+      setPendingCreateAfterAuth(false);
+
+      if (shouldOpenCreate) {
+        resetCreateForm();
+        setModal("create");
+      } else if (nextRoute && nextRoute !== "/") {
+        window.location.href = nextRoute;
+      } else {
+        setModal(null);
+      }
+      showToast("Giriş başarılı.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleB2bLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setB2bBusy(true);
+    setB2bError(null);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: b2bEmail.trim(),
+        password: b2bPassword,
+      });
+      if (error) {
+        setB2bError(error.message);
+        return;
+      }
+      setModal(null);
+      window.location.href = "/toptan";
+    } finally {
+      setB2bBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setCurrentUser(null);
+    showToast("Çıkış yapıldı.");
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 5);
+    for (const f of files) {
+      const err = validateImageFile(f);
+      if (err) {
+        setFormError(err);
+        return;
+      }
+    }
+    setFormError(null);
+    setImageFiles(files);
+  };
+
+  const uploadImages = async (userId: string): Promise<string[]> => {
+    const uploadedUrls: string[] = [];
+    for (const file of imageFiles) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      let uploaded = false;
+      let lastError = "";
+
+      for (const bucket of FALLBACK_BUCKETS) {
+        const { error } = await supabase.storage.from(bucket).upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+        });
+        if (!error) {
+          const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+          if (data?.publicUrl) uploadedUrls.push(data.publicUrl);
+          uploaded = true;
+          break;
+        }
+        lastError = error.message;
+      }
+
+      if (!uploaded) {
+        throw new Error(mapUploadError(lastError));
+      }
+    }
+    return uploadedUrls;
+  };
+
+  const handleCreateListingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!currentUser) {
+      setPendingCreateAfterAuth(true);
+      setAuthTab("login");
+      setAuthMessage("İlan yayınlamak için önce giriş yapmalısınız.");
+      setModal("auth");
+      return;
+    }
+
+    const numericPrice = Number(form.price.replace(/[^\d]/g, ""));
+    if (!numericPrice || numericPrice <= 0) {
+      setFormError("Geçerli bir satış fiyatı girin.");
+      return;
+    }
+
+    setFormBusy(true);
+    try {
+      const images = imageFiles.length > 0 ? await uploadImages(currentUser.id) : [];
+      const computedTitle =
+        form.title.trim() || `${form.brand} ${form.model} ${form.storage}`.trim();
+
+      const payload = {
+        user_id: currentUser.id,
+        title: computedTitle,
+        category: normalizeCategory(form.category),
+        brand: form.brand.trim(),
+        model: form.model.trim(),
+        storage: form.storage.trim() || null,
+        color: form.color.trim() || null,
+        condition: form.condition,
+        battery_health: form.batteryHealth ? Number(form.batteryHealth) : null,
+        price: numericPrice,
+        city: form.city.trim(),
+        district: form.district.trim(),
+        description: form.description.trim() || null,
+        seller_name: form.sellerName.trim() || currentUser.email || "Satıcı",
+        seller_phone: form.sellerPhone.trim() || null,
+        images,
+        status: "pending" as ListingStatus,
+      };
+
+      const { error } = await supabase.from("listings").insert(payload);
+      if (error) {
+        setFormError(error.message);
+        return;
+      }
+
+      setModal(null);
+      resetCreateForm();
+      showToast("İlanınız alındı; onay sonrası vitrinde yayınlanacaktır.");
+      void fetchListings();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "İlan kaydedilemedi.";
+      setFormError(mapUploadError(msg));
+    } finally {
+      setFormBusy(false);
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7FB] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-violet-300 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="rounded-lg bg-violet-700 px-3.5 py-1.5 text-sm font-extrabold tracking-wide text-white hover:bg-violet-600"
+            <Link
+              href="/"
+              className="rounded-xl bg-violet-950 px-3 py-1.5 text-sm font-black tracking-wide text-white"
             >
-              CEPIO
-            </button>
-            <span className="hidden sm:inline text-xs font-bold text-slate-800">
-              Onaylı Perakende Vitrin
-            </span>
-          </div>
-
-          <div className="order-3 w-full md:order-2 md:max-w-md md:flex-1">
-            <div className="relative flex items-center">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Model, marka, ilçe veya ilan ara..."
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-3.5 pr-16 text-xs font-semibold text-slate-900 placeholder:text-slate-500 focus:border-violet-600 focus:bg-white focus:outline-none"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2 rounded-md px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                >
-                  Temizle
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="order-2 flex flex-wrap items-center gap-2 md:order-3">
-            {isAdminUser(currentUser) && (
-              <button
-                type="button"
-                onClick={() => router.push("/yonetim")}
-                className="rounded-lg border border-violet-400 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900 hover:bg-violet-100"
-              >
+              cepio.net
+            </Link>
+            <nav className="hidden md:flex items-center gap-2 text-xs font-bold">
+              <Link href="/toptan" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
+                Toptan B2B
+              </Link>
+              <Link href="/yonetim" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
                 Yönetim
-              </button>
-            )}
+              </Link>
+              <Link href="/kvkk" className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-violet-50">
+                KVKK
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setB2bError(null);
-                setModal("wholesale_login");
-              }}
-              className="rounded-lg border border-amber-500 bg-amber-400 px-3.5 py-2 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
-            >
-              Toptan Ürün
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (!currentUser) { setPendingCreateAfterAuth(true); setFormError("İlan vermek için önce giriş yapın."); setModal("auth"); return; } resetForm(); setModal("create"); }}
-              className="rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-bold text-white hover:bg-violet-600"
+              onClick={handleOpenCreateListing}
+              className="rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-violet-600"
             >
               + İlan Ver
             </button>
             {currentUser ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await supabase.auth.signOut();
-                  setCurrentUser(null);
-                }}
-                className="rounded-lg border border-rose-400 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900 hover:bg-rose-100"
-              >
-                Çıkış ({currentUser.email?.split("@")[0]})
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setModal("prefs")}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                >
+                  Eşleşme
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  Çıkış
+                </button>
+              </>
             ) : (
               <button
                 type="button"
                 onClick={() => {
-                  setFormError(null);
+                  setPendingCreateAfterAuth(false);
+                  setAuthTab("login");
+                  setAuthMessage(null);
                   setModal("auth");
                 }}
-                className="rounded-lg border border-slate-400 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100"
+                className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-100"
               >
-                Giriş
+                Giriş Yap
               </button>
             )}
           </div>
         </div>
       </header>
 
-      {/* Ana Sayfa Hero Banner */}
-      <section className="mx-auto w-full max-w-7xl px-4 pt-5">
-        <div className="overflow-hidden rounded-2xl border border-violet-300 bg-gradient-to-r from-violet-800 via-violet-700 to-purple-800 px-6 py-6 text-white shadow-md">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl space-y-1.5">
-              <span className="inline-block rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-slate-950">
-                NET FİYAT • SAF GÜVEN
-              </span>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
-                İkinci Elde Güvenilir Vitrin, Toptanda 2 Saatlik Hız
-              </h1>
-              <p className="text-sm font-medium text-violet-100">
-                Kozmetik dereceli, IMEI beyanlı perakende ilanları inceleyin veya onaylı esnaf girişiyle kapalı devre B2B havuzuna katılın.
-              </p>
-            </div>
-            <div className="hidden sm:flex shrink-0 flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => { if (!currentUser) { setPendingCreateAfterAuth(true); setFormError("İlan vermek için önce giriş yapın."); setModal("auth"); return; } resetForm(); setModal("create"); }}
-                className="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
-              >
-                + Ücretsiz İlan Ver
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setB2bError(null);
-                  setModal("wholesale_login");
-                }}
-                className="rounded-xl border border-white/60 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"
-              >
-                Toptan (B2B) Giriş
-              </button>
-            </div>
+      <section className="border-b border-violet-200 bg-gradient-to-r from-violet-950 via-violet-900 to-indigo-900 text-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-7 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
+              İkinci El &amp; Sıfır Teknoloji Vitrini
+            </h1>
+            <p className="mt-1 text-sm text-violet-100">
+              Onaylı perakende ilanlar, şeffaf fiyatlar ve B2B toptan eşleşme ağı.
+            </p>
+          </div>
+
+          <div className="cepio-hero-actions hidden sm:flex shrink-0 flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={handleOpenCreateListing}
+              className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"
+            >
+              + İlan Ver
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setB2bError(null);
+                setModal("b2b");
+              }}
+              className="rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-white/20"
+            >
+              Toptan B2B Giriş
+            </button>
           </div>
         </div>
       </section>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[290px_1fr]">
-          {/* Detaylı Sol Arama & Filtre Ekranı */}
-          <div className="mb-3 lg:hidden"><button type="button" onClick={() => setMobileFilterOpen((v) => !v)} className="w-full rounded-xl border border-violet-400 bg-white py-2.5 text-xs font-extrabold text-violet-900">Detaylı Arama</button></div>
-          <aside className={`${mobileFilterOpen ? "block" : "hidden"} lg:block h-fit rounded-2xl border border-slate-300 bg-white p-4 shadow-sm lg:sticky lg:top-20 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
-              <h2 className="text-sm font-extrabold text-slate-950">Detaylı Arama</h2>
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {TAB_ITEMS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className={
+                  activeTab === key
+                    ? "rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white"
+                    : "rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex w-full gap-2 lg:w-auto">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Model, marka veya ilçe ara..."
+              className={`${INPUT_CLASS} lg:w-72`}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setMobileFilterOpen((prev) => !prev);
+                resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }}
+              className="shrink-0 rounded-xl border border-violet-300 bg-white px-3.5 py-2 text-xs font-extrabold text-violet-900 hover:bg-violet-50"
+            >
+              Detaylı Arama
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_1fr]">
+          <aside
+            className={`${
+              mobileFilterOpen ? "block" : "hidden"
+            } lg:block h-fit space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm lg:sticky lg:top-20`}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-black text-slate-900">Filtreler</h2>
               <button
                 type="button"
-                onClick={clearFilters}
-                className="text-xs font-bold text-violet-800 hover:underline"
+                onClick={() => {
+                  setSelectedBrand("all");
+                  setSelectedCity("all");
+                  setSelectedDistrict("all");
+                  setMinPrice("");
+                  setMaxPrice("");
+                  setSearchQuery("");
+                }}
+                className="text-xs font-bold text-violet-700 hover:underline"
               >
-                Tümünü Sıfırla
+                Temizle
               </button>
             </div>
 
             <div>
-              <label className={labelClass}>Kelime / Model Ara</label>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Örn. iPhone 15 Pro, Samsung..."
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Kategori</label>
-              <div className="flex flex-col gap-1.5">
-                {(
-                  [
-                    ["all", "Tümü"],
-                    ["plus", "Plus Öne Çıkanlar"],
-                    ["phone", "Telefon"],
-                    ["tablet", "Tablet"],
-                    ["accessory", "Aksesuar"],
-                    ["repair", "Teknik Servis"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setActiveTab(key)}
-                    className={`rounded-lg px-3 py-2 text-left text-xs font-bold transition ${
-                      activeTab === key
-                        ? "bg-violet-700 text-white"
-                        : "border border-slate-300 bg-slate-50 text-slate-900 hover:bg-slate-200"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className={labelClass}>Marka</label>
+              <label className={LABEL_CLASS}>Marka</label>
               <select
-                value={selectedBrandKey}
-                onChange={(e) => setSelectedBrandKey(e.target.value)}
-                className={inputClass}
+                value={selectedBrand}
+                onChange={(e) => setSelectedBrand(e.target.value)}
+                className={INPUT_CLASS}
               >
                 <option value="all">Tüm Markalar</option>
                 {brandOptions.map((b) => (
-                  <option key={b.key} value={b.key}>
-                    {b.label} ({b.count})
+                  <option key={b} value={b}>
+                    {b}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className={labelClass}>Kozmetik Derece</label>
+              <label className={LABEL_CLASS}>İl</label>
               <select
-                value={cosmeticFilter}
-                onChange={(e) => setCosmeticFilter(e.target.value)}
-                className={inputClass}
+                value={selectedCity}
+                onChange={(e) => {
+                  setSelectedCity(e.target.value);
+                  setSelectedDistrict("all");
+                }}
+                className={INPUT_CLASS}
               >
-                <option value="all">Tüm Dereceler</option>
-                <option value="A+">A+ (Kutusundan Çıkmış Gibi)</option>
-                <option value="A ">A (Çok Temiz)</option>
-                <option value="B">B (Kılcal Çizikli)</option>
-                <option value="C">C (Yıpranmalı)</option>
+                <option value="all">Tüm İller</option>
+                {CITY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className={labelClass}>Değişen Parça</label>
+              <label className={LABEL_CLASS}>İlçe</label>
               <select
-                value={partsFilter}
-                onChange={(e) => setPartsFilter(e.target.value)}
-                className={inputClass}
+                value={selectedDistrict}
+                onChange={(e) => setSelectedDistrict(e.target.value)}
+                disabled={selectedCity === "all"}
+                className={INPUT_CLASS}
               >
-                <option value="all">Fark Etmez</option>
-                <option value="Değişensiz">Değişensiz / Orijinal</option>
-                <option value="Pil">Pil Değişmiş</option>
-                <option value="Ekran">Ekran Değişmiş</option>
+                <option value="all">Tüm İlçeler</option>
+                {filterDistrictOptions.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
               </select>
             </div>
 
-            <div>
-              <label className={labelClass}>Konum</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="İl"
-                  className={inputClass}
-                />
-                <input
-                  type="text"
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="İlçe"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className={labelClass}>Fiyat Aralığı (TL)</label>
-              <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={LABEL_CLASS}>Min TL</label>
                 <input
                   type="number"
                   value={minPrice}
                   onChange={(e) => setMinPrice(e.target.value)}
-                  placeholder="Min TL"
-                  className={inputClass}
+                  placeholder="0"
+                  className={INPUT_CLASS}
                 />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Max TL</label>
                 <input
                   type="number"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
-                  placeholder="Max TL"
-                  className={inputClass}
+                  placeholder="150000"
+                  className={INPUT_CLASS}
                 />
               </div>
             </div>
 
-            <div>
-              <label className={labelClass}>Sıralama</label>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                className={inputClass}
-              >
-                <option value="newest">Öne Çıkan / En Yeni</option>
-                <option value="price_asc">Fiyat: Düşükten Yükseğe</option>
-                <option value="price_desc">Fiyat: Yüksekten Düşüğe</option>
-              </select>
-            </div>
-
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <input
-                  type="checkbox"
-                  checked={onlyZeroCondition}
-                  onChange={(e) => setOnlyZeroCondition(e.target.checked)}
-                />
-                Sadece sıfır / kapalı kutu
-              </label>
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <input
-                  type="checkbox"
-                  checked={onlyImeiChecked}
-                  onChange={(e) => setOnlyImeiChecked(e.target.checked)}
-                />
-                Sadece IMEI beyanlı
-              </label>
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <input
-                  type="checkbox"
-                  checked={onlySwapAllowed}
-                  onChange={(e) => setOnlySwapAllowed(e.target.checked)}
-                />
-                Sadece takaslı ilanlar
-              </label>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileFilterOpen(false);
+                resultsRef.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="w-full rounded-xl bg-violet-700 py-2.5 text-xs font-extrabold text-white hover:bg-violet-600"
+            >
+              İlanları Göster ({filteredListings.length})
+            </button>
           </aside>
 
-          <div>
-            <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-800">
-              <span>{filteredListings.length} ilan listeleniyor</span>
-            </div>
-
-            {pageError && (
-              <div className="mb-4 rounded-xl border border-rose-400 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">
-                {pageError}
-              </div>
-            )}
-
+          <section ref={resultsRef} className="space-y-4">
             {loading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-72 animate-pulse rounded-2xl border border-slate-300 bg-white" />
-                ))}
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm font-semibold text-slate-600">
+                İlanlar yükleniyor...
               </div>
             ) : filteredListings.length === 0 ? (
-              <div className="rounded-2xl border border-slate-300 bg-white p-10 text-center text-sm font-semibold text-slate-800">
-                Seçili filtrelere uygun perakende ilan bulunamadı.
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm font-semibold text-slate-600">
+                Seçilen kriterlere uygun ilan bulunamadı.
               </div>
             ) : (
-              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredListings.map((item) => {
-                  const cat = normalizeCategory(item.category);
-                  const cover = item.images?.[0];
                   const titleText =
                     item.title || `${item.brand || ""} ${item.model || ""}`.trim() || "İlan";
+                  const coverImage = item.images?.[0] || null;
                   return (
                     <article
                       key={item.id}
-                      onClick={() => void openDetailModal(item)}
-                      className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm transition hover:border-violet-600"
+                      onClick={() => {
+                        setSelectedListing(item);
+                        setModal("detail");
+                      }}
+                      className="cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300"
                     >
-                      <div className="relative aspect-[16/10] w-full bg-[#E5E9F2]">
-                        {cover ? (
-                          <img src={cover} alt={titleText} className="h-full w-full object-cover" />
+                      <div className="aspect-[4/3] w-full bg-slate-100">
+                        {coverImage ? (
+                          <img
+                            src={coverImage}
+                            alt={titleText}
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-xs font-bold text-slate-700">
-                            Görsel yok
+                          <div className="flex h-full items-center justify-center text-xs font-bold text-slate-400">
+                            Görsel Yok
                           </div>
-                        )}
-                        {item.imei_checked && (
-                          <span className="absolute right-3 top-3 rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                            IMEI Beyanlı
-                          </span>
                         )}
                       </div>
                       <div className="p-4">
-                        <div className="mb-1 flex items-center justify-between text-[11px] font-extrabold uppercase text-violet-800">
-                          <span>{CATEGORY_LABELS[cat] ?? item.category}</span>
-                          <span className="text-amber-800">
-                            {item.cosmetic_grade || item.condition || "İkinci El"}
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="line-clamp-1 text-sm font-extrabold text-slate-900">
+                            {titleText}
+                          </h3>
+                          <span className="shrink-0 rounded-lg bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-800">
+                            {item.condition || "İkinci El"}
                           </span>
                         </div>
-                        <h2 className="line-clamp-1 text-base font-extrabold text-slate-950">
-                          {titleText}
-                        </h2>
-                        <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-700">
+                        <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-600">
                           {[item.storage, item.battery_health ? `Pil %${item.battery_health}` : null]
                             .filter(Boolean)
-                            .join(" • ") ||
-                            item.description ||
-                            "Detay için inceleyin"}
+                            .join(" • ") || "Detay için tıklayın"}
                         </p>
-                        <div className="mt-4 flex items-end justify-between border-t border-slate-200 pt-3">
-                          <div>
-                            <p className="text-lg font-extrabold text-slate-950">
-                              {Number(item.price).toLocaleString("tr-TR")} TL
-                            </p>
-                            <p className="text-[11px] font-semibold text-slate-700">
-                              {item.city} / {item.district}
-                            </p>
-                          </div>
-                          <span className="rounded-lg border border-violet-400 bg-violet-50 px-2.5 py-1.5 text-xs font-bold text-violet-900">
-                            İncele
+                        <div className="mt-3 flex items-center justify-between">
+                          <span className="text-base font-black text-violet-900">
+                            {formatPriceTRY(item.price)}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-500">
+                            {[item.city, item.district].filter(Boolean).join(" / ")}
                           </span>
                         </div>
                       </div>
                     </article>
                   );
                 })}
-              </section>
+              </div>
             )}
-          </div>
+          </section>
         </div>
       </main>
 
-      {/* İncele Detay Modalı */}
-      {modal === "detail" && selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-950">{selectedListing.title}</h2>
-                <p className="text-xs font-bold text-violet-800">
-                  {selectedListing.city} / {selectedListing.district}
-                </p>
-              </div>
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50 rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {/* Auth Modal */}
+      {modal === "auth" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">
+                {authTab === "login"
+                  ? "Giriş Yap"
+                  : authTab === "register"
+                  ? "Kayıt Ol"
+                  : "Şifre Sıfırla"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setModal(null)}
-                className="rounded-lg border border-slate-400 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100"
+                onClick={() => {
+                  setPendingCreateAfterAuth(false);
+                  setModal(null);
+                }}
+                className="text-sm font-bold text-slate-500 hover:text-slate-900"
               >
                 Kapat
               </button>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="mb-4 flex gap-2 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setAuthTab("login")}
+                className={`rounded-lg px-3 py-1.5 ${
+                  authTab === "login" ? "bg-violet-700 text-white" : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                Giriş
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthTab("register")}
+                className={`rounded-lg px-3 py-1.5 ${
+                  authTab === "register"
+                    ? "bg-violet-700 text-white"
+                    : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                Kayıt Ol
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthTab("reset")}
+                className={`rounded-lg px-3 py-1.5 ${
+                  authTab === "reset" ? "bg-violet-700 text-white" : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                Şifremi Unuttum
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleAuthSubmit(e)} className="space-y-3">
               <div>
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-300 bg-[#E5E9F2]">
-                  {selectedListing.images?.[detailImageIdx] ? (
-                    <img
-                      src={selectedListing.images[detailImageIdx]}
-                      alt={selectedListing.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-xs font-bold text-slate-700">
-                      Görsel yok
-                    </div>
-                  )}
-                </div>
-                {selectedListing.images && selectedListing.images.length > 1 && (
-                  <div className="mt-2 flex gap-2 overflow-x-auto">
-                    {selectedListing.images.map((img, idx) => (
-                      <button
-                        key={`${img}-${idx}`}
-                        type="button"
-                        onClick={() => setDetailImageIdx(idx)}
-                        className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${
-                          detailImageIdx === idx ? "border-amber-500" : "border-slate-300"
-                        }`}
-                      >
-                        <img src={img} alt="" className="h-full w-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-300 bg-slate-50 p-4">
-                  <p className="text-2xl font-extrabold text-amber-800">
-                    {Number(selectedListing.price).toLocaleString("tr-TR")} TL
-                  </p>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <dt className="font-semibold text-slate-600">Kozmetik Derece</dt>
-                      <dd className="font-bold text-slate-950">{selectedListing.cosmetic_grade || "Belirtilmedi"}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-semibold text-slate-600">Değişen Parça</dt>
-                      <dd className="font-bold text-slate-950">{selectedListing.replaced_parts || "Belirtilmedi"}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-semibold text-slate-600">Pil Sağlığı</dt>
-                      <dd className="font-bold text-slate-950">
-                        {selectedListing.battery_health ? `%${selectedListing.battery_health}` : "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-semibold text-slate-600">IMEI Kontrolü</dt>
-                      <dd className="font-bold text-slate-950">
-                        {selectedListing.imei_checked ? "Kontrol Edildi" : "Beyan Yok"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-                {selectedListing.phone && (
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={`tel:${selectedListing.phone}`}
-                      className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white"
-                    >
-                      Ara: {selectedListing.phone}
-                    </a>
-                    <a
-                      href={`https://wa.me/${selectedListing.phone.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
-                    >
-                      WhatsApp
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
-              <p className="text-xs font-extrabold text-amber-800">Satıcıya Mesaj Gönder</p>
-              {msgFeedback && <p className="mt-2 text-xs font-bold text-emerald-800">{msgFeedback}</p>}
-              <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
-                {messages.length === 0 ? (
-                  <p className="text-xs font-medium text-slate-700">Henüz mesaj yok.</p>
-                ) : (
-                  messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className="rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900"
-                    >
-                      <span className="font-bold text-violet-900">{m.sender}: </span>
-                      <span>{m.body}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-              <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
+                <label className={LABEL_CLASS}>E-posta</label>
                 <input
-                  type="text"
-                  value={msgInput}
-                  onChange={(e) => setMsgInput(e.target.value)}
-                  placeholder="Mesaj yazın..."
-                  className={inputClass}
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  className={INPUT_CLASS}
                 />
-                <button
-                  type="submit"
-                  disabled={msgSending}
-                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
-                >
-                  {msgSending ? "..." : "Gönder"}
-                </button>
-              </form>
-            </div>
+              </div>
+
+              {authTab !== "reset" && (
+                <div>
+                  <label className={LABEL_CLASS}>Şifre</label>
+                  <input
+                    type={showAuthPassword ? "text" : "password"}
+                    required
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthPassword((v) => !v)}
+                    className="mt-1.5 text-xs font-bold text-violet-800 hover:underline"
+                  >
+                    {showAuthPassword ? "Şifreyi Gizle" : "Şifre Göster"}
+                  </button>
+                </div>
+              )}
+
+              {authMessage && (
+                <p className="rounded-xl bg-amber-50 p-2.5 text-xs font-semibold text-amber-900">
+                  {authMessage}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-extrabold text-white hover:bg-violet-600 disabled:opacity-60"
+              >
+                {authBusy ? "İşleniyor..." : "Devam Et"}
+              </button>
+            </form>
           </div>
         </div>
       )}
 
-      {/* Yeni Perakende İlan Modalı */}
-      {modal === "create" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
-          <form
-            onSubmit={handleCreateSubmit}
-            className="max-h-[92vh] w-full max-w-xl overflow-y-auto space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-slate-950">Yeni Perakende İlan</h2>
+      {/* B2B Login Modal */}
+      {modal === "b2b" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">Toptan B2B Giriş</h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="rounded border border-slate-400 px-2.5 py-1 text-xs font-bold text-slate-900"
+                className="text-sm font-bold text-slate-500 hover:text-slate-900"
               >
                 Kapat
               </button>
             </div>
-            {formError && (
-              <div className="rounded-lg border border-rose-400 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
-                {formError}
+            <form onSubmit={(e) => void handleB2bLogin(e)} className="space-y-3">
+              <div>
+                <label className={LABEL_CLASS}>Kurumsal E-posta</label>
+                <input
+                  type="email"
+                  required
+                  value={b2bEmail}
+                  onChange={(e) => setB2bEmail(e.target.value)}
+                  className={INPUT_CLASS}
+                />
               </div>
+              <div>
+                <label className={LABEL_CLASS}>Şifre</label>
+                <input
+                  type={showB2bPass ? "text" : "password"}
+                  required
+                  value={b2bPassword}
+                  onChange={(e) => setB2bPassword(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowB2bPass((v) => !v)}
+                  className="mt-1.5 text-xs font-bold text-violet-800 hover:underline"
+                >
+                  {showB2bPass ? "Şifreyi Gizle" : "Şifre Göster"}
+                </button>
+              </div>
+              {b2bError && (
+                <p className="rounded-xl bg-rose-50 p-2.5 text-xs font-semibold text-rose-800">
+                  {b2bError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={b2bBusy}
+                className="w-full rounded-xl bg-violet-900 py-2.5 text-sm font-extrabold text-white hover:bg-violet-800 disabled:opacity-60"
+              >
+                {b2bBusy ? "Giriş yapılıyor..." : "Toptan Panele Gir"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Listing Modal */}
+      {modal === "create" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">Yeni Perakende İlan</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="text-sm font-bold text-slate-500 hover:text-slate-900"
+              >
+                Kapat
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleCreateListingSubmit(e)} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL_CLASS}>Kategori</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                    className={INPUT_CLASS}
+                  >
+                    {CATEGORY_OPTIONS.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Marka</label>
+                  <select
+                    value={form.brand}
+                    onChange={(e) => {
+                      const nextBrand = e.target.value;
+                      const nextModels = MODEL_CATALOG?.[nextBrand] || [];
+                      setForm((f) => ({
+                        ...f,
+                        brand: nextBrand,
+                        model: nextModels[0] || "",
+                      }));
+                      setCustomModelMode(false);
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    {brandOptions.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Model (Seçmeli)</label>
+                  {customModelMode ? (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={form.model}
+                        onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
+                        placeholder="Model adı yazın"
+                        className={INPUT_CLASS}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCustomModelMode(false)}
+                        className="shrink-0 rounded-xl border border-slate-300 px-3 text-xs font-bold"
+                      >
+                        Liste
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={form.model}
+                      onChange={(e) => {
+                        if (e.target.value === "__custom__") {
+                          setCustomModelMode(true);
+                          setForm((f) => ({ ...f, model: "" }));
+                        } else {
+                          setForm((f) => ({ ...f, model: e.target.value }));
+                        }
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      {modelOptionsForForm.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                      <option value="__custom__">Listede Yok (Elle Yaz)</option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Durum</label>
+                  <select
+                    value={form.condition}
+                    onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}
+                    className={INPUT_CLASS}
+                  >
+                    {CONDITION_OPTIONS.map((cond) => (
+                      <option key={cond} value={cond}>
+                        {cond}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>İl</label>
+                  <select
+                    value={form.city}
+                    onChange={(e) => {
+                      const nextCity = e.target.value;
+                      const nextDistricts = DISTRICT_CATALOG?.[nextCity] || [];
+                      setForm((f) => ({
+                        ...f,
+                        city: nextCity,
+                        district: nextDistricts[0] || "",
+                      }));
+                      setCustomDistrictMode(false);
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    {CITY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>İlçe (Seçmeli)</label>
+                  {customDistrictMode ? (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={form.district}
+                        onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))}
+                        placeholder="İlçe adı yazın"
+                        className={INPUT_CLASS}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCustomDistrictMode(false)}
+                        className="shrink-0 rounded-xl border border-slate-300 px-3 text-xs font-bold"
+                      >
+                        Liste
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={form.district}
+                      onChange={(e) => {
+                        if (e.target.value === "__custom__") {
+                          setCustomDistrictMode(true);
+                          setForm((f) => ({ ...f, district: "" }));
+                        } else {
+                          setForm((f) => ({ ...f, district: e.target.value }));
+                        }
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      {districtOptionsForForm.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                      <option value="__custom__">Listede Yok (Elle Yaz)</option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Fiyat (TL)</label>
+                  <input
+                    type="number"
+                    required
+                    value={form.price}
+                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                    placeholder="Örn: 48000"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Hafıza / Pil Sağlığı</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={form.storage}
+                      onChange={(e) => setForm((f) => ({ ...f, storage: e.target.value }))}
+                      placeholder="256 GB"
+                      className={INPUT_CLASS}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={form.batteryHealth}
+                      onChange={(e) => setForm((f) => ({ ...f, batteryHealth: e.target.value }))}
+                      placeholder="Pil %"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Fotoğraflar (En fazla 5 adet, max 4 MB)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImageChange}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Açıklama</label>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Cihaz durumu, kutu/fatura bilgisi..."
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              {formError && (
+                <p className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-800">
+                  {formError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={formBusy}
+                className="w-full rounded-xl bg-violet-700 py-3 text-sm font-black text-white hover:bg-violet-600 disabled:opacity-60"
+              >
+                {formBusy ? "Yayınlanıyor..." : "Yayınla"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Detail Modal */}
+      {modal === "detail" && selectedListing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">
+                {selectedListing.title ||
+                  `${selectedListing.brand || ""} ${selectedListing.model || ""}`.trim()}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="text-sm font-bold text-slate-500 hover:text-slate-900"
+              >
+                Kapat
+              </button>
+            </div>
+            {selectedListing.images?.[0] && (
+              <img
+                src={selectedListing.images[0]}
+                alt={selectedListing.title || "İlan görseli"}
+                className="mb-4 h-64 w-full rounded-xl object-cover"
+              />
             )}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <select value={fCat} onChange={(e) => setFCat(e.target.value as Category)} className={inputClass}>
-                <option value="phone">Telefon</option>
-                <option value="tablet">Tablet</option>
-                <option value="accessory">Aksesuar</option>
-                <option value="repair">Teknik Servis</option>
-              </select>
-              <input
-                type="number"
-                required
-                value={fPrice}
-                onChange={(e) => setFPrice(e.target.value)}
-                placeholder="Fiyat (TL)"
-                className={inputClass}
-              />
-
-              <select value={fBrandSel} onChange={(e) => setFBrandSel(e.target.value)} className={inputClass}>
-                {BRAND_CATALOG.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-              {fBrandSel === "Diğer (Elle Yaz)" && (
-                <input
-                  type="text"
-                  value={fBrandCustom}
-                  onChange={(e) => setFBrandCustom(e.target.value)}
-                  placeholder="Marka yazın..."
-                  className={inputClass}
-                />
-              )}
-
-              <input
-                type="text"
-                required
-                value={fModel}
-                onChange={(e) => setFModel(e.target.value)}
-                placeholder="Model (örn. iPhone 15 Pro)"
-                className={inputClass}
-              />
-              <input
-                type="text"
-                value={fStorage}
-                onChange={(e) => setFStorage(e.target.value)}
-                placeholder="Hafıza"
-                className={inputClass}
-              />
-
-              <select value={fCosmetic} onChange={(e) => setFCosmetic(e.target.value)} className={inputClass}>
-                <option value="A+ (Kutusundan Çıkmış Gibi)">A+ (Kutusundan Çıkmış Gibi)</option>
-                <option value="A (Çok Temiz)">A (Çok Temiz)</option>
-                <option value="B (Kılcal Çizikli)">B (Kılcal Çizikli)</option>
-                <option value="C (Kozmetik Yıpranmalı)">C (Kozmetik Yıpranmalı)</option>
-              </select>
-              <select
-                value={fReplacedParts}
-                onChange={(e) => setFReplacedParts(e.target.value)}
-                className={inputClass}
-              >
-                <option value="Değişensiz / Orijinal">Değişensiz / Orijinal</option>
-                <option value="Pil Değişmiş">Pil Değişmiş</option>
-                <option value="Ekran Değişmiş">Ekran Değişmiş</option>
-                <option value="Birden Fazla Parça Değişmiş">Birden Fazla Parça Değişmiş</option>
-              </select>
-
-              <select value={fCitySel} onChange={(e) => setFCitySel(e.target.value)} className={inputClass}>
-                {CITY_CATALOG.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              {fCitySel === "Diğer (Elle Yaz)" && (
-                <input
-                  type="text"
-                  value={fCityCustom}
-                  onChange={(e) => setFCityCustom(e.target.value)}
-                  placeholder="İl yazın..."
-                  className={inputClass}
-                />
-              )}
-
-              <input
-                type="text"
-                value={fDistrict}
-                onChange={(e) => setFDistrict(e.target.value)}
-                placeholder="İlçe"
-                className={inputClass}
-              />
-              <input
-                type="number"
-                value={fBattery}
-                onChange={(e) => setFBattery(e.target.value)}
-                placeholder="Pil Sağlığı (%)"
-                className={inputClass}
-              />
-              <input
-                type="text"
-                value={fPhone}
-                onChange={(e) => setFPhone(e.target.value)}
-                placeholder="Telefon"
-                className={`${inputClass} sm:col-span-2`}
-              />
-            </div>
-
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              disabled={photoBusy}
-              onChange={handlePhotoUpload}
-              className="text-xs font-semibold text-slate-900"
-            />
-            <textarea
-              rows={3}
-              value={fDesc}
-              onChange={(e) => setFDesc(e.target.value)}
-              placeholder="Açıklama..."
-              className={inputClass}
-            />
-
-            <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-900">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={fImeiChecked} onChange={(e) => setFImeiChecked(e.target.checked)} />
-                IMEI Kontrol Edildi
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={fSwap} onChange={(e) => setFSwap(e.target.checked)} />
-                Takas
-              </label>
-              <label className="flex items-center gap-2 text-amber-900">
-                <input type="checkbox" checked={kvkkAccepted} onChange={(e) => setKvkkAccepted(e.target.checked)} />
-                KVKK Onaylıyorum
-              </label>
-            </div>
-            <button
-              type="submit"
-              disabled={submitting || photoBusy}
-              className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
-            >
-              {submitting ? "Kaydediliyor..." : "Yayınla"}
-            </button>
-          </form>
+            <p className="text-xl font-black text-violet-900">
+              {formatPriceTRY(selectedListing.price)}
+            </p>
+            <p className="mt-2 text-xs font-semibold text-slate-600">
+              {[
+                selectedListing.brand,
+                selectedListing.model,
+                selectedListing.storage,
+                selectedListing.condition,
+                selectedListing.city,
+                selectedListing.district,
+              ]
+                .filter(Boolean)
+                .join(" • ")}
+            </p>
+            {selectedListing.description && (
+              <p className="mt-3 text-sm text-slate-700">{selectedListing.description}</p>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Toptan Giriş Modalı */}
-      {modal === "wholesale_login" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
-          <form
-            onSubmit={handleWholesaleLogin}
-            className="w-full max-w-md space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
-          >
-            <div className="flex justify-between">
-              <h2 className="text-lg font-extrabold text-amber-800">Toptan (B2B) Giriş</h2>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded border border-slate-400 px-2 py-1 text-xs font-bold text-slate-900"
-              >
-                Kapat
-              </button>
-            </div>
-            {b2bError && <p className="text-xs font-bold text-rose-800">{b2bError}</p>}
-            <input
-              type="email"
-              required
-              value={b2bEmail}
-              onChange={(e) => setB2bEmail(e.target.value)}
-              placeholder="Onaylı E-posta"
-              className={inputClass}
-            />
-            <input
-              type={showB2bPass ? "text" : "password"} required value={b2bPassword}
-              onChange={(e) => setB2bPassword(e.target.value)}
-              placeholder="Şifre"
-              className={inputClass}
-            />
-            <button
-              type="submit"
-              disabled={b2bLoading}
-              className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-extrabold text-slate-950"
-            >
-              {b2bLoading ? "Giriş yapılıyor..." : "Toptan Sayfasına Git"}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Perakende Giriş Modalı */}
-      {modal === "auth" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setSubmitting(true);
-              setFormError(null);
-              const { error } = await supabase.auth.signInWithPassword({
-                email: authEmail.trim(),
-                password: authPassword,
-              });
-              setSubmitting(false);
-              if (error) setFormError(error.message);
-              else { const goCreate = pendingCreateAfterAuth; setPendingCreateAfterAuth(false); if (goCreate) { resetForm(); setModal("create"); } else { setModal(null); } }
-            }}
-            className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl"
-          >
-            <div className="flex justify-between">
-              <h2 className="text-lg font-extrabold text-slate-950">Giriş Yap</h2>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded border border-slate-400 px-2 py-1 text-xs font-bold text-slate-900"
-              >
-                Kapat
-              </button>
-            </div>
-            {formError && <p className="text-xs font-bold text-rose-800">{formError}</p>}
-            <input
-              type="email"
-              required
-              value={authEmail}
-              onChange={(e) => setAuthEmail(e.target.value)}
-              placeholder="E-posta"
-              className={inputClass}
-            />
-            <input
-              type="password"
-              required
-              value={authPassword}
-              onChange={(e) => setAuthPassword(e.target.value)}
-              placeholder="Şifre"
-              className={inputClass}
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-xl bg-violet-700 py-2.5 text-sm font-bold text-white"
-            >
-              Giriş
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (!authEmail.trim()) {
-                  setFormError("Önce e-posta adresinizi girin.");
-                  return;
-                }
-                const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim());
-                setFormError(error ? error.message : "Şifre sıfırlama bağlantısı gönderildi.");
-              }}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
-            >
-              Şifremi Unuttum
-            </button>
-          </form>
-        </div>
+      {/* Supplier Prefs Modal */}
+      {modal === "prefs" && currentUser && (
+        <SupplierPrefsModal
+          open={true}
+          userId={currentUser.id}
+          userEmail={currentUser.email ?? ""}
+          onClose={() => setModal(null)}
+          onSaved={() => {
+            setModal(null);
+            showToast("Eşleşme tercihleri kaydedildi.");
+          }}
+        />
       )}
     </div>
   );
