@@ -1374,10 +1374,8 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                   onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
                   placeholder="Örn: Çöl Titanyum"
                   className={INPUT_CLASS}
-                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
                   placeholder="Örn: Çöl Titanyum"
                   className={INPUT_CLASS}
-                />
                       placeholder="Pil %"
                       className={INPUT_CLASS}
                     />
