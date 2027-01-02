@@ -947,7 +947,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {orderedListings.map((item) => {
+                {orderedListings.map((item: ListingItem) => {
                   const titleText =
                     item.title || `${item.brand || ""} ${item.model || ""}`.trim() || "İlan";
                   const coverImage = item.images?.[0] || null;
