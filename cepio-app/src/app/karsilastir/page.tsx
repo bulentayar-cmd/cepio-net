@@ -204,7 +204,7 @@ function CompareInner() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-900">
-                2 veya 3 Cihazı Yan Yana Kıyasla
+                Ürün Karşılaştırma
               </h2>
               <p className="text-xs text-slate-600">
                 Teknik özellikleri karşılaştırın ve cepio.net üzerindeki güncel ilan fiyatlarını görün.
