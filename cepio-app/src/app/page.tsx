@@ -1374,10 +1374,9 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                         : "custom"
                   }
                   onChange={(e) => {
-                    const v = e.target.value;
-                    if (v !== "custom") {
-                    }
-                  }}
+    const v = e.target.value;
+    setForm((f) => ({ ...f, storage: v === "custom" ? "" : v }));
+  }}
                   className={INPUT_CLASS}
                 >
                   <option value="">Hafıza Seçiniz</option>
