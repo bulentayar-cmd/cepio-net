@@ -133,6 +133,72 @@ function mapUploadError(message?: string): string {
   return message || "Fotoğraf yüklenemedi.";
 }
 
+
+function ListingCategoryPlaceholder({ category, title }: { category?: string | null; title?: string | null }) {
+  const hay = `${category ?? ""} ${title ?? ""}`.toLowerCase();
+
+  const isAudio =
+    hay.includes("kulaklık") ||
+    hay.includes("kulaklik") ||
+    hay.includes("airpods") ||
+    hay.includes("buds") ||
+    hay.includes("aksesuar") ||
+    hay.includes("headphone");
+
+  const isWatch =
+    hay.includes("saat") ||
+    hay.includes("watch") ||
+    hay.includes("bileklik") ||
+    hay.includes("giyilebilir");
+
+  const isTablet = hay.includes("tablet") || hay.includes("ipad") || hay.includes("pad");
+
+  if (isAudio) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-500">
+        <svg className="h-9 w-9 opacity-85" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 13a8 8 0 0 1 16 0v4a2 2 0 0 1-2 2h-1.5v-6H20M4 13v4a2 2 0 0 0 2 2h1.5v-6H4" />
+        </svg>
+        <span className="text-[11px] font-extrabold tracking-tight text-violet-900/65">Aksesuar</span>
+      </div>
+    );
+  }
+
+  if (isWatch) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-500">
+        <svg className="h-9 w-9 opacity-85" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
+          <rect x="7" y="6.5" width="10" height="11" rx="2.5" />
+          <path strokeLinecap="round" d="M9.5 6.5V3.5h5v3M9.5 17.5v3h5v-3M12 10v2.5l1.5 1" />
+        </svg>
+        <span className="text-[11px] font-extrabold tracking-tight text-violet-900/65">Giyilebilir</span>
+      </div>
+    );
+  }
+
+  if (isTablet) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-500">
+        <svg className="h-9 w-9 opacity-85" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <circle cx="12" cy="18" r="0.8" fill="currentColor" />
+        </svg>
+        <span className="text-[11px] font-extrabold tracking-tight text-violet-900/65">Tablet</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-500">
+      <svg className="h-9 w-9 opacity-85" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
+        <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+        <path strokeLinecap="round" d="M10 18.5h4" />
+      </svg>
+      <span className="text-[11px] font-extrabold tracking-tight text-violet-900/65">Telefon</span>
+    </div>
+  );
+}
+
 export default function CepioHomePage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [listings, setListings] = useState<ListingItem[]>([]);
@@ -893,13 +959,7 @@ const [customModelMode, setCustomModelMode] = useState<boolean>(false);
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-violet-50 to-slate-100 text-violet-400">
-  <svg className="h-8 w-8 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-    <path strokeLinecap="round" d="M10 18.5h4" />
-  </svg>
-  <span className="text-[11px] font-extrabold tracking-tight text-violet-900/60">Görsel Hazırlanıyor</span>
-</div>
+                          <ListingCategoryPlaceholder category={item.category} title={item.title} />
                         )}
                       </div>
                       <div className="p-4">
